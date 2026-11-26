@@ -171,9 +171,7 @@ def main():
         (project / "artifacts/reference/g1_29dof_rpl_expert_stones.json").read_text()
     )
     asset = (
-        project.parent
-        / "RPL/thirdparty/holosoma/src/holosoma/holosoma/data/robots"
-        / config["robot"]["asset"]["urdf_file"]
+        project / "src/rpl_mjlab/assets/robots" / config["robot"]["asset"]["urdf_file"]
     )
     run = run_isaacgym if args.backend == "isaacgym" else run_mujoco_warp
     velocities, displacements = run(config, asset, args.device)

@@ -32,6 +32,7 @@ def sha256(path: Path) -> str:
 def capture_joint_control(experiment) -> dict:
     from holosoma.managers.action.terms.joint_control import JointPositionActionTerm
     from holosoma.utils.safe_torch_import import torch
+    from holosoma.utils.sampler import STAGE_RESET, STAGE_SETUP, TermSampler
 
     robot = experiment.robot
     sim = experiment.simulator.config.sim
@@ -72,6 +73,25 @@ def capture_joint_control(experiment) -> dict:
     term = JointPositionActionTerm(action_cfg, env)
     term.setup()
 
+    seed = experiment.training.seed
+    low, high = delay_params["ctrl_delay_step_range"]
+
+    def sample_delay(term_name, stage, episodes, env_ids):
+        sampler = TermSampler.bind(seed, term_name, stage, torch.tensor(episodes))
+        return sampler.draw_int(low, high, env_ids=torch.tensor(env_ids)).tolist()
+
+    delay_draws = {
+        "setup": sample_delay(
+            "setup_action_delay_buffers", STAGE_SETUP, [0, 0, 0], [0, 1, 2]
+        ),
+        "reset": sample_delay(
+            "randomize_action_delay", STAGE_RESET, [1, 1, 1], [0, 1, 2]
+        ),
+        "partial_reset": sample_delay(
+            "randomize_action_delay", STAGE_RESET, [1, 2, 1], [1]
+        ),
+    }
+
     joint_pattern = torch.linspace(-1, 1, len(joints))
     env_signs = torch.tensor([[1], [-1], [1]])
     decisions = []
@@ -111,6 +131,8 @@ def capture_joint_control(experiment) -> dict:
         "upper_body_joint_names": robot.upper_dof_names,
         "physics_dt_s": 1.0 / sim.fps,
         "control_decimation": sim.control_decimation_steps,
+        "seed": seed,
+        "delay_draws": delay_draws,
         "delay_control_steps": lag.tolist(),
         "delayed_joint_names": delayed_joints,
         "torque_randomization_enabled": False,

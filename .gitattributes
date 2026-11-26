@@ -1,0 +1,2 @@
+# Preserve released asset bytes, including the URDF line endings.
+src/rpl_mjlab/assets/** -text whitespace=cr-at-eol

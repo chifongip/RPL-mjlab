@@ -111,9 +111,8 @@ def isaacgym_trace(config, device):
 
 def check_controller(env, fixture):
     import torch
-    from holosoma.utils.sampler import STAGE_RESET, STAGE_SETUP, TermSampler
 
-    from rpl_mjlab.tasks import _low_height, _tilted
+    from rpl_mjlab.tasks.flat_control import _low_height, _tilted
 
     robot = env.scene["robot"]
     control = env.action_manager.get_term("joint_control")
@@ -121,17 +120,14 @@ def check_controller(env, fixture):
     def tensor(value):
         return torch.tensor(value, device=env.device)
 
-    def check_delay(term, stage, episode, env_ids):
-        sampler = TermSampler.bind(1, term, stage, torch.tensor(episode))
-        expected = sampler.draw_int(0, 1, env_ids=torch.tensor(env_ids)).to(env.device)
-        torch.testing.assert_close(control.delay_steps[env_ids], expected)
-
     assert env.physics_dt == fixture["physics_dt_s"]
     assert env.cfg.decimation == fixture["control_decimation"]
     assert env.max_episode_length == 500
-    check_delay("setup_action_delay_buffers", STAGE_SETUP, [0, 0, 0], [0, 1, 2])
+    assert env.cfg.seed == fixture["seed"]
+    delay_draws = fixture["delay_draws"]
+    torch.testing.assert_close(control.delay_steps, tensor(delay_draws["setup"]))
     env.reset()
-    check_delay("randomize_action_delay", STAGE_RESET, [1, 1, 1], [0, 1, 2])
+    torch.testing.assert_close(control.delay_steps, tensor(delay_draws["reset"]))
     control.delay_steps.copy_(tensor(fixture["delay_control_steps"]))
     for decision in fixture["decisions"]:
         reset_ids = decision["reset_env_ids_before_action"]
@@ -140,7 +136,9 @@ def check_controller(env, fixture):
             kept_position = robot.data.joint_pos[keep_ids].clone()
             kept_action = control.delayed_actions[keep_ids].clone()
             env.reset(env_ids=tensor(reset_ids))
-            check_delay("randomize_action_delay", STAGE_RESET, [1, 2, 1], reset_ids)
+            torch.testing.assert_close(
+                control.delay_steps[reset_ids], tensor(delay_draws["partial_reset"])
+            )
             torch.testing.assert_close(robot.data.joint_pos[keep_ids], kept_position)
             torch.testing.assert_close(control.delayed_actions[keep_ids], kept_action)
             torch.testing.assert_close(
@@ -195,8 +193,8 @@ def mjlab_trace(device):
     from mjlab.envs import ManagerBasedRlEnv
     from mjlab.tasks.registry import load_env_cfg
 
-    from rpl_mjlab.g1 import G1
-    from rpl_mjlab.tasks import TASK_ID, foot_contact_forces
+    from rpl_mjlab.robots.g1.config import G1
+    from rpl_mjlab.tasks.flat_control import TASK_ID, foot_contact_forces
 
     cfg = load_env_cfg(TASK_ID)
     cfg.scene.num_envs = 3
@@ -205,7 +203,9 @@ def mjlab_trace(device):
         robot = env.scene["robot"]
         assert list(robot.joint_names) == G1["joint_names"]
         assert list(robot.body_names) == G1["body_names"]
-        fixture = json.loads((REFERENCE / "joint_control.json").read_text())
+        fixture = json.loads(
+            (PROJECT / "tests/fixtures/g1_joint_control.json").read_text()
+        )
         check_controller(env, fixture)
         env.reset()
         control = env.action_manager.get_term("joint_control")

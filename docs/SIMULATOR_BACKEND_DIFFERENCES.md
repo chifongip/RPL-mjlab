@@ -19,7 +19,7 @@ The port uses native MuJoCo Warp integration and carries the released per-joint 
 | Contact | 0.01 m contact offset, 0 m rest offset, 0.5 m/s bounce threshold, and 1 m/s maximum depenetration velocity | Native URDF geom contact parameters and pyramidal friction cone |
 | Flat ground | Plane with static and dynamic friction 1.0, restitution 0.0 | Plane geom with sliding friction 1.0 and native geom friction mixing |
 
-[RPL PhysX preset](../../RPL/rpl_training/config_values/simulator.py) · [MJLab simulation defaults](../../mjlab/src/mjlab/sim/sim.py) · [Flat task](../src/rpl_mjlab/tasks.py)
+[RPL PhysX preset](../../RPL/rpl_training/config_values/simulator.py) · [MJLab simulation defaults](../../mjlab/src/mjlab/sim/sim.py) · [Flat task](../src/rpl_mjlab/tasks/flat_control.py)
 
 The fixed-action check used seed 1 and 32 policy steps (0.64 s) at the nominal standing reset, with action delay and domain randomization disabled. Both backends registered both feet in contact on step 3 using a 1 N threshold on the world-Z reaction. CUDA samples at the end of step 3 were about 24 N per foot in IsaacGym and 527 N per foot in MJLab. At the end of step 4 they were 423–429 N and about 249 N respectively. The sources use different contact solvers and sample at different stages. IsaacGym exposes the net reaction from the last simulated substep. The MJLab comparison samples its world-frame contact sensor after the policy-step forward pass and reverses the sensor sign to express the reaction on the foot.
 

@@ -29,7 +29,6 @@ fi
 
 export UV_PROJECT_ENVIRONMENT="$port_dir/.venv"
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$port_dir/.uv-cache}"
-export RPL_SOURCE_ROOT="${RPL_SOURCE_ROOT:-$port_dir/../RPL}"
 cd -- "$port_dir"
 
 if [[ "$action" == sync ]]; then
@@ -55,6 +54,4 @@ if [[ ! -x "$venv_command" ]]; then
         "$venv_command" >&2
     exit 1
 fi
-holosoma_src="$RPL_SOURCE_ROOT/thirdparty/holosoma/src/holosoma"
-export PYTHONPATH="$holosoma_src${PYTHONPATH:+:$PYTHONPATH}"
 exec uv run --project "$mjlab_dir" --no-sync -- "$venv_command" "$@"

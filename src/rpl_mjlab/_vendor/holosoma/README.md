@@ -1,0 +1,3 @@
+# Holosoma keyed sampling
+
+`distribution.py` and `sampler.py` come from the Holosoma revision pinned by the RPL release, `91647eed1ba82db3b242cd1057035ab76b63c5c0`. The sampler imports the bundled distribution module via a relative import. The sampling logic and distribution definitions retain the released source. The controller fixture records delay draws from the original Holosoma sampler for comparison. [Original distribution](https://github.com/amazon-far/holosoma/blob/91647eed1ba82db3b242cd1057035ab76b63c5c0/src/holosoma/holosoma/config_types/distribution.py) · [Original sampler](https://github.com/amazon-far/holosoma/blob/91647eed1ba82db3b242cd1057035ab76b63c5c0/src/holosoma/holosoma/utils/sampler.py) · [License](LICENSE) · [Notice](NOTICE)
