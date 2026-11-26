@@ -12,11 +12,10 @@ from pathlib import Path
 import torch
 import torch.distributed as dist
 
-from rpl_mjlab.learning.environment import ExpertEnv
+from rpl_mjlab.learning.environment import ExpertEnv, make_expert_task_cfg
 from rpl_mjlab.learning.ppo_ma import PPOMultiActorCritic
 from rpl_mjlab.learning.presets import EXPERTS, expert_algorithm_settings, make_ppo_config
 from rpl_mjlab.tasks.environment import RplEnv
-from rpl_mjlab.tasks.loco_manip import make_loco_manip_cfg
 
 logger = logging.getLogger(__name__)
 
@@ -108,11 +107,7 @@ def _train(args, preset, settings, device, seed, rank, world_size, num_envs, tot
     if world_size > 1:
         dist.barrier()
 
-    cfg = make_loco_manip_cfg(args.profile)
-    cfg.scene.num_envs = num_envs
-    cfg.seed = seed + rank
-    cfg.randomization_seed = seed
-    cfg.scene.terrain.terrain_generator.seed = seed + rank
+    cfg = make_expert_task_cfg(args.profile, num_envs, seed, rank)
     task = RplEnv(cfg, device=str(device))
     try:
         trainer = PPOMultiActorCritic(

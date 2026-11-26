@@ -9,7 +9,7 @@ Reproduce the released Unitree G1 29-DoF workflow in local MJLab. Train the terr
 | 0 · UV and IsaacGym baseline | Complete · `30f6a51`, `06049f3` | Editable MJLab in UV, CPU and CUDA native training smoke runs, CPU IsaacGym reference runs and fixtures. [Baseline](docs/BASELINE_VALIDATION.md) |
 | 1 · Model and controller | Complete · `2c722d7`, `1e8707b` | Released 29 joints, 32 bodies, 200 Hz physics, 50 Hz control, and packaged robot, motions, teachers, and sim2sim assets. [Baseline](docs/BASELINE_VALIDATION.md) · [Asset inventory](src/rpl_mjlab/assets/README.md) |
 | 2 · Environment and task terms | Complete · `6f49c05` | CPU and CUDA validated Simplified terrain, commands, ACCAD references, observations, resets, curricula, perturbations, and both reward streams. The pre-PPO review verified the curriculum cadence on steps without resets and the training reset path. [Validation and commands](docs/PHASE_2_VALIDATION.md) |
-| 3 · PPO-MA experts | Complete · smoke-tested | Fixed-batch parity, CPU and CUDA expert training, two-rank CPU execution, checkpoint resume, and ONNX output. [Validation and commands](docs/PHASE_3_VALIDATION.md) |
+| 3 · PPO-MA experts | Complete · smoke-tested | Fixed-batch parity, CPU and CUDA expert training, two-rank CPU execution, checkpoint resume, ONNX output, and MJLab teacher playback. [Phase 3 validation](docs/PHASE_3_VALIDATION.md) · [Train and play](docs/TEACHER_TRAIN_AND_PLAY.md) |
 | 4 · DAgger-MA student | Upcoming | Port dual-depth sensing and distillation with the bundled teachers. |
 | 5 · ONNX and sim2sim | Upcoming | Compare the exported policy and evaluate both training stages against the release. |
 

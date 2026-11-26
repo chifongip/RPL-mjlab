@@ -87,6 +87,16 @@ def check_port(path, device):
         assert (command[~walking, :3] == 0).all()
         relevant = routes < 4 if profile == "distill" else torch.ones_like(routes, dtype=torch.bool)
         assert ((command[:, 0] == 0) & walking & relevant).any()  # tapping
+    env.episode_length_buf = torch.full((count,), 500, device=device, dtype=torch.long)
+    for speed in (0.0, 0.5):
+        term = RplLocomotionCfg(fixed_forward_mps=speed).build(env)
+        expected_command = torch.zeros_like(term.command)
+        expected_command[:, 0] = speed
+        expected_command[:, 4] = float(speed != 0)
+        term.reset(term.env_ids)
+        torch.testing.assert_close(term.command, expected_command)
+        term.compute(env.step_dt)
+        torch.testing.assert_close(term.command, expected_command)
     print(f"{device}: expert and distillation command checks passed")
 
 

@@ -27,6 +27,14 @@ Run a two-iteration CUDA smoke test or start a server job from the same entry po
 
 Choose `stones`, `stairs`, or `slopes`. The released defaults are 16,384 total worlds for stones and stairs and 4,096 for slopes, with 24 steps per rollout and 50,000 iterations. `--num-envs` sets the total across ranks and `--iterations` sets the number of updates for this invocation. Pass `--resume path/to/model_00001.pt` to restore the actors, critics, optimizers, and curriculum fields. The entry point writes a resolved configuration, TensorBoard events, checkpoints, and ONNX policies under `logs/ppo_ma/` by default. [Smoke results and exact resume behavior](docs/PHASE_3_VALIDATION.md)
 
+## Play a trained teacher in MJLab
+
+Load a `.pt` checkpoint in the browser viewer, or add `--headless --steps 1000` to report metrics by terrain route. Use `--forward-mps 0` to test standing and `--route stairs_down` to select the stair descent on the stairs profile. [Training and playback commands for all three teachers](docs/TEACHER_TRAIN_AND_PLAY.md)
+
+```bash
+./mjlab-env.sh run python -m rpl_mjlab.learning.play stones logs/teachers/stones/model_49999.pt --forward-mps 0.5
+```
+
 ## Documentation
 
 | Document | Contents |
@@ -35,6 +43,7 @@ Choose `stones`, `stairs`, or `slopes`. The released defaults are 16,384 total w
 | [Baseline validation](docs/BASELINE_VALIDATION.md) | UV smoke runs, IsaacGym references, and G1 model and controller checks. |
 | [Phase 2 validation](docs/PHASE_2_VALIDATION.md) | Task parity results, reproducible checks, and the PPO-MA adapter contract. |
 | [Phase 3 validation](docs/PHASE_3_VALIDATION.md) | PPO-MA parity, training smoke tests, checkpoints, and ONNX. |
+| [Teacher train and play](docs/TEACHER_TRAIN_AND_PLAY.md) | Server training commands and interactive or headless checkpoint playback in MJLab. |
 | [Simulator differences](docs/SIMULATOR_BACKEND_DIFFERENCES.md) | Active terrain, velocity limits, contact, friction, and force mapping. |
 | [Paper and source differences](docs/PAPER_SOURCE_DIFFERENCES.md) | Released behaviors that govern the port. |
 | [Archived rough-terrain experiments](docs/ROUGH_TERRAIN_EXPERIMENTS.md) | Earlier collider prototypes and capacity measurements. |

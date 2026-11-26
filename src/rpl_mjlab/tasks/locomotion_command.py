@@ -20,6 +20,7 @@ class RplLocomotionCfg(CommandTermCfg):
     resampling_time_range: tuple[float, float] = (10.0, 10.0)
     distill: bool = False
     evaluate: bool = False
+    fixed_forward_mps: float | None = None
 
     def build(self, env):
         return RplLocomotionCommand(self, env)
@@ -74,6 +75,8 @@ class RplLocomotionCommand(CommandTerm):
         pass
 
     def _update_command(self, env_ids):
+        if self.cfg.fixed_forward_mps is not None:
+            return
         root_quat = _root_qpos(self._env)[env_ids, 3:7]
         forward = quat_apply(root_quat, self.forward.expand(len(env_ids), -1))
         heading = torch.atan2(forward[:, 1], forward[:, 0])
@@ -89,6 +92,13 @@ class RplLocomotionCommand(CommandTerm):
     def _resample_command(self, env_ids):
         count = len(env_ids)
         if count == 0:
+            return
+        if self.cfg.fixed_forward_mps is not None:
+            speed = self.cfg.fixed_forward_mps
+            self.command[env_ids] = 0
+            self.command[env_ids, 0] = speed
+            self.command[env_ids, 4] = float(speed != 0)
+            self.walk[env_ids] = speed != 0
             return
         command = self.command[env_ids]
         command[:, 0] = self._uniform(-1.0, 1.0, count)

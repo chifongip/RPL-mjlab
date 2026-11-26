@@ -15,10 +15,11 @@ from torch.distributions import Normal, kl_divergence
 from rpl_mjlab._vendor.holosoma.ppo.augmentation_utils import SymmetryUtils
 from rpl_mjlab._vendor.holosoma.ppo.config import PPOMAConfig
 from rpl_mjlab._vendor.holosoma.ppo.data_utils import RolloutStorage
-from rpl_mjlab._vendor.holosoma.ppo.ppo_modules import setup_ppo_actor_module, setup_ppo_critic_module
+from rpl_mjlab._vendor.holosoma.ppo.ppo_modules import setup_ppo_critic_module
 from rpl_mjlab.learning.artifacts import export_expert, save_checkpoint
 from rpl_mjlab.learning.environment import ExpertEnv
 from rpl_mjlab.learning.logging import TrainingLog
+from rpl_mjlab.learning.policy import build_expert_actor, mean_actions
 
 logger = logging.getLogger(__name__)
 
@@ -91,11 +92,6 @@ class PPOMultiActorCritic:
             self.actor_obs_keys[key] = list(getattr(md, f"actor_{key}").input_dim)
             self.critic_obs_keys[key] = list(getattr(md, f"critic_{key}").input_dim)
 
-        self.init_noise_std: dict[str, float] = {
-            "lower_body": self.config.init_noise_std_lower_body,
-            "upper_body": self.config.init_noise_std_upper_body,
-        }
-
         self.actor_learning_rates: dict[str, float] = {k: self.config.actor_learning_rate for k in self.keys}
         self.critic_learning_rates: dict[str, float] = {k: self.config.critic_learning_rate for k in self.keys}
         self.max_actor_learning_rates: dict[str, float] = {
@@ -140,15 +136,10 @@ class PPOMultiActorCritic:
         self.critics: dict[str, nn.Module] = {}
         md = self.config.module_dict
         for key in self.keys:
-            acfg = getattr(md, f"actor_{key}")
             ccfg = getattr(md, f"critic_{key}")
-            self.actors[key] = setup_ppo_actor_module(
-                obs_dim_dict=self.algo_obs_dim_dict,
-                module_config=acfg,
-                num_actions=self.num_act[key],
-                init_noise_std=self.init_noise_std[key],
-                device=self.device,
-                history_length=self._history_for_module(list(acfg.input_dim)),
+            self.actors[key] = build_expert_actor(
+                self.config, key, self.algo_obs_dim_dict, self.env.history_length,
+                self.num_act[key], self.device,
             )
             self.critics[key] = setup_ppo_critic_module(
                 obs_dim_dict=self.algo_obs_dim_dict,
@@ -390,7 +381,11 @@ class PPOMultiActorCritic:
         self.actor_optimizers[key].zero_grad()
         self.critic_optimizers[key].zero_grad()
         loss_total = ppo_loss_dict["actor_loss"] + ppo_loss_dict["critic_loss"]
-        if not torch.isfinite(loss_total):
+        nonfinite = (~torch.isfinite(loss_total.detach())).to(torch.int32)
+        if self.is_multi_gpu:
+            # Every rank must take the same branch before gradient reduction.
+            torch.distributed.all_reduce(nonfinite, op=torch.distributed.ReduceOp.MAX)
+        if nonfinite:
             logger.warning(
                 f"[PPO-MA] Non-finite loss for {key} (actor+critic); skipping optimizer step for this minibatch."
             )
@@ -639,9 +634,6 @@ class PPOMultiActorCritic:
                 self.actors[k].to(device)
 
         def policy(actor_obs_by_key: dict[str, torch.Tensor]) -> torch.Tensor:
-            acts = []
-            for k in self.keys:
-                acts.append(self.actors[k].act_inference({"actor_obs": actor_obs_by_key[k]}))
-            return torch.cat(acts, dim=1)
+            return mean_actions(self.actors, self.keys, actor_obs_by_key)
 
         return policy

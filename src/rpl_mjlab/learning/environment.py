@@ -8,7 +8,17 @@ import torch
 from rpl_mjlab.learning.presets import JOINT_SYMMETRY
 from rpl_mjlab.robots.g1.config import G1, JOINT_NAMES
 from rpl_mjlab.tasks.environment import RplEnv
+from rpl_mjlab.tasks.loco_manip import make_loco_manip_cfg
 from rpl_mjlab.terrains.heights import SCAN_SHAPE
+
+
+def make_expert_task_cfg(profile, num_envs, seed, rank=0):
+    cfg = make_loco_manip_cfg(profile)
+    cfg.scene.num_envs = num_envs
+    cfg.seed = seed + rank
+    cfg.randomization_seed = seed
+    cfg.scene.terrain.terrain_generator.seed = seed + rank
+    return cfg
 
 
 class ExpertEnv:
