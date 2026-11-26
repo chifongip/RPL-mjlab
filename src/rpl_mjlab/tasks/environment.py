@@ -1,0 +1,216 @@
+"""Run MJLab physics with the released IsaacGym task's control-step order."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import torch
+from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
+from mjlab.utils.spaces import Box, batch_space
+
+from rpl_mjlab.tasks.hand_forces import HandForces
+from rpl_mjlab.tasks.locomotion_command import LOCOMOTION_COMMAND
+from rpl_mjlab.tasks.observation_history import HistoryCfg, ObservationHistory
+
+
+@dataclass(kw_only=True)
+class RplEnvCfg(ManagerBasedRlEnvCfg):
+    observation_history: dict[str, HistoryCfg] = field(default_factory=dict)
+    hand_force_z_min: float | None = None
+    reward_groups: dict[str, list[str]] = field(default_factory=dict)
+    penalty_reward_weights: dict[str, float] = field(default_factory=dict)
+    only_positive_reward: bool = False
+
+
+def _store_terminal_rows(store, observations, env_ids):
+    for name, value in observations.items():
+        if isinstance(value, dict):
+            _store_terminal_rows(store.setdefault(name, {}), value, env_ids)
+        else:
+            if name not in store:
+                store[name] = torch.zeros_like(value)
+            store[name][env_ids] = value[env_ids]
+
+
+def _clip_observation(value):
+    if isinstance(value, dict):
+        return {name: _clip_observation(term) for name, term in value.items()}
+    if value.is_floating_point() and value.ndim == 2:
+        return value.clamp(-100.0, 100.0)
+    return value
+
+
+class RplEnv(ManagerBasedRlEnv):
+    """Advance commands and events before scoring, and capture terminal observations."""
+
+    def load_managers(self):
+        self.hand_forces = (
+            HandForces(self, self.cfg.hand_force_z_min)
+            if self.cfg.hand_force_z_min is not None else None
+        )
+        if self.hand_forces is not None:
+            self.rpl_hand_forces_b = self.hand_forces.force_b
+        super().load_managers()
+        if self.cfg.reward_groups:
+            from rpl_mjlab.tasks.rewards import RewardState
+
+            self.rpl_reward_state = RewardState(self)
+            terms = self.reward_manager.active_terms
+            self._reward_groups = {
+                group: [terms.index(name) for name in names]
+                for group, names in self.cfg.reward_groups.items()
+            }
+
+    def step(self, action):
+        if not self.cfg.auto_reset and self._manual_reset_pending.any():
+            raise RuntimeError("Reset finished worlds before stepping RplEnv again")
+
+        self.extras["log"] = {}
+        self.action_manager.process_action(action.to(self.device))
+        if self.hand_forces is not None:
+            self.hand_forces.prepare()
+        for substep in range(self.cfg.decimation):
+            self._sim_step_counter += 1
+            if self.hand_forces is not None:
+                self.hand_forces.apply(refresh_kinematics=substep > 0)
+            self.action_manager.apply_action()
+            self.scene.write_data_to_sim()
+            self.sim.step()
+            self.scene.update(dt=self.physics_dt)
+            self.metrics_manager.compute_substep()
+
+        self.episode_length_buf += 1
+        self.common_step_counter += 1
+        # Native mj_step computed kinematics before integrating its last substep.
+        self.sim.forward()
+        if self.hand_forces is not None:
+            self.hand_forces.refresh_points()
+        self.command_manager.compute(dt=self.step_dt)
+        for mode in ("step", "interval"):
+            if mode in self.event_manager.available_modes:
+                self.event_manager.apply(mode=mode, dt=self.step_dt)
+        if self.hand_forces is not None:
+            locomotion = self.command_manager.get_term(LOCOMOTION_COMMAND)
+            if not locomotion.cfg.evaluate and locomotion.interval > 0:
+                resample = (self.episode_length_buf % locomotion.interval == 0).nonzero(as_tuple=True)[0]
+                self.hand_forces.resample(resample)
+
+        self.reset_buf = self.termination_manager.compute()
+        self.reset_terminated = self.termination_manager.terminated
+        self.reset_time_outs = self.termination_manager.time_outs
+        self.extras["time_outs"] = self.reset_time_outs.clone()
+        if self.cfg.reward_groups:
+            self.rpl_reward_state.update()
+        self.reward_buf = self.reward_manager.compute(dt=self.step_dt)
+        if self.cfg.reward_groups:
+            terms = self.reward_manager.term_rewards
+            self.extras["rewards_ma"] = {
+                group: terms[:, indices].sum(dim=1) for group, indices in self._reward_groups.items()
+            }
+        if self.cfg.only_positive_reward:
+            self.reward_buf = self.reward_buf.clamp_min(0.0)
+        self.metrics_manager.compute()
+
+        reset_ids = self.reset_buf.nonzero(as_tuple=True)[0]
+        if self.cfg.auto_reset and len(reset_ids) > 0:
+            self.recorder_manager.record_pre_reset(reset_ids)
+            terminal = self.terminal_observations()
+            _store_terminal_rows(
+                self.extras.setdefault("final_observations", {}), terminal, reset_ids
+            )
+            self._reset_idx(reset_ids)
+            self.scene.write_data_to_sim(env_ids=reset_ids)
+            self.sim.forward()
+            if self.hand_forces is not None:
+                self.hand_forces.refresh_points()
+        elif len(reset_ids) > 0:
+            self._manual_reset_pending[reset_ids] = True
+
+        self.sim.sense()
+        self.obs_buf = self._live_observations()
+        if self.cfg.auto_reset and len(reset_ids) > 0:
+            self.recorder_manager.record_post_reset(reset_ids)
+        self.recorder_manager.record_post_step()
+        return (
+            self.obs_buf,
+            self.reward_buf,
+            self.reset_terminated,
+            self.reset_time_outs,
+            self.extras,
+        )
+
+    def terminal_observations(self):
+        """Sample instantaneous observations without updating the live buffers."""
+        # compute() caches the previous step's output when update_history=False.
+        raw = {
+            name: self.observation_manager.compute_group(name, update_history=False)
+            for name in self.observation_manager.active_terms
+        }
+        return self._stack_observations(raw, advance=False)
+
+    def reset(self, *, seed=None, env_ids=None, options=None):
+        if env_ids is None:
+            env_ids = torch.arange(self.num_envs, device=self.device)
+        if seed is not None:
+            self.seed(seed)
+        self._reset_state(env_ids)
+        if self.hand_forces is not None:
+            self.hand_forces.refresh_points()
+        self.command_manager.compute(dt=0.0, env_ids=env_ids)
+        self.sim.sense()
+        self.obs_buf = self._live_observations(env_ids=env_ids)
+        self.recorder_manager.record_post_reset(env_ids)
+        return self.obs_buf, self.extras
+
+    def reset_all(self):
+        """Prime training with the released zero-action control step."""
+        env_ids = torch.arange(self.num_envs, device=self.device)
+        self.common_step_counter = 0
+        self._reset_state(env_ids)
+        if self.hand_forces is not None:
+            self.hand_forces.point.zero_()
+        action = torch.zeros(
+            self.num_envs, self.action_manager.total_action_dim, device=self.device
+        )
+        observations, _, _, _, _ = self.step(action)
+        return observations
+
+    def _reset_state(self, env_ids):
+        self.extras["log"] = {}
+        self._reset_idx(env_ids)
+        self.scene.write_data_to_sim(env_ids=env_ids)
+        self.sim.forward()
+
+    def get_observations(self):
+        return self.obs_buf
+
+    def _configure_gym_env_spaces(self):
+        super()._configure_gym_env_spaces()
+        self._rpl_history = {}
+        for name, cfg in self.cfg.observation_history.items():
+            group = self.single_observation_space.spaces[name]
+            terms = {term: space.shape[0] for term, space in group.spaces.items()}
+            self._rpl_history[name] = ObservationHistory(cfg, terms, self.num_envs, self.device)
+            self.single_observation_space.spaces[name] = Box(
+                shape=(sum(terms.values()) * cfg.length,), low=-100.0, high=100.0
+            )
+        self.observation_space = batch_space(self.single_observation_space, self.num_envs)
+
+    def _reset_idx(self, env_ids=None):
+        for history in self._rpl_history.values():
+            history.reset(env_ids)
+        super()._reset_idx(env_ids)
+        if self.hand_forces is not None:
+            self.hand_forces.reset(env_ids)
+
+    def _live_observations(self, env_ids=None):
+        raw = self.observation_manager.compute(update_history=True, env_ids=env_ids)
+        groups = self._stack_observations(raw, advance=True, env_ids=env_ids)
+        return {name: _clip_observation(value) for name, value in groups.items()}
+
+    def _stack_observations(self, raw, *, advance, env_ids=None):
+        return {
+            name: self._rpl_history[name].compute(value, advance=advance, env_ids=env_ids)
+            if name in self._rpl_history else value
+            for name, value in raw.items()
+        }

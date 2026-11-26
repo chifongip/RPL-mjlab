@@ -31,7 +31,7 @@ def _trace_frame(joint_pos, root_pos, contact_forces):
     }
 
 
-def isaacgym_trace(config, device):
+def isaacgym_trace(config, device, *, triangle_mesh=None, position=None):
     from isaacgym import gymtorch
 
     # isort: split
@@ -47,7 +47,13 @@ def isaacgym_trace(config, device):
         for side in ("left", "right")
     ]
     with isaacgym_g1(
-        config, asset / robot["asset"]["urdf_file"], device, 1, flat=True
+        config,
+        asset / robot["asset"]["urdf_file"],
+        device,
+        1,
+        flat=triangle_mesh is None,
+        triangle_mesh=triangle_mesh,
+        position=position,
     ) as (
         gym,
         sim,

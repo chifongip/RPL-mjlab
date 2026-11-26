@@ -13,7 +13,9 @@ SPEEDS = (-45.0, 19.0, 20.0, 25.0, 45.0)
 
 
 @contextmanager
-def isaacgym_g1(config, asset, device, num_envs, *, flat=False):
+def isaacgym_g1(
+    config, asset, device, num_envs, *, flat=False, triangle_mesh=None, position=None
+):
     from isaacgym import gymapi, gymutil
 
     gym = gymapi.acquire_gym()
@@ -34,7 +36,7 @@ def isaacgym_g1(config, asset, device, num_envs, *, flat=False):
         },
         params,
     )
-    params.gravity = gymapi.Vec3(0, 0, -9.81 if flat else 0)
+    params.gravity = gymapi.Vec3(0, 0, -9.81 if flat or triangle_mesh else 0)
     params.use_gpu_pipeline = device.startswith("cuda")
     params.physx.use_gpu = params.use_gpu_pipeline
     compute_id = int(device.split(":")[1]) if params.use_gpu_pipeline else 0
@@ -43,7 +45,20 @@ def isaacgym_g1(config, asset, device, num_envs, *, flat=False):
         raise RuntimeError(f"Could not initialize IsaacGym on {device}")
 
     try:
-        if flat:
+        if triangle_mesh is not None:
+            vertices, triangles = triangle_mesh
+            mesh_params = gymapi.TriangleMeshParams()
+            mesh_params.nb_vertices = len(vertices)
+            mesh_params.nb_triangles = len(triangles)
+            mesh_params.static_friction = mesh_params.dynamic_friction = 1.0
+            mesh_params.restitution = 0.0
+            gym.add_triangle_mesh(
+                sim,
+                vertices.astype("float32").ravel(),
+                triangles.astype("uint32").ravel(),
+                mesh_params,
+            )
+        elif flat:
             plane = gymapi.PlaneParams()
             plane.normal = gymapi.Vec3(0, 0, 1)
             plane.static_friction = plane.dynamic_friction = 1.0
@@ -77,7 +92,10 @@ def isaacgym_g1(config, asset, device, num_envs, *, flat=False):
                 sim, gymapi.Vec3(-1, -1, 0), gymapi.Vec3(1, 1, 1), num_envs
             )
             pose = gymapi.Transform()
-            pose.p.z = robot["init_state"]["pos"][2] if flat else 2.0
+            if position is None:
+                pose.p.z = robot["init_state"]["pos"][2] if flat else 2.0
+            else:
+                pose.p = gymapi.Vec3(*position)
             actor = gym.create_actor(env, compiled, pose, "g1", index, 1)
             gym.set_actor_dof_properties(env, actor, props)
             body_props = gym.get_actor_rigid_body_properties(env, actor)

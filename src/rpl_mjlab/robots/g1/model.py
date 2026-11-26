@@ -100,7 +100,7 @@ def _collapse_fixed_links(urdf: ET.Element) -> None:
         urdf.remove(joint)
 
 
-def build_g1_spec() -> mujoco.MjSpec:
+def build_g1_spec(*, contact_priority: int = 0) -> mujoco.MjSpec:
     asset = ASSET_ROOT / "robots" / G1["urdf_file"]
     source = asset.read_bytes()
     if hashlib.sha256(source).hexdigest() != G1["urdf_sha256"]:
@@ -118,6 +118,7 @@ def build_g1_spec() -> mujoco.MjSpec:
         if geom.contype:
             # Ground affinity enables robot-ground pairs and excludes self-collisions.
             geom.conaffinity = 0
+            geom.priority = contact_priority
             if geom.type == mujoco.mjtGeom.mjGEOM_CYLINDER:
                 geom.type = mujoco.mjtGeom.mjGEOM_CAPSULE
     return spec

@@ -27,6 +27,7 @@ class RplJointControl(ActionTerm):
         self.clipped_actions = torch.zeros_like(self._raw_actions)
         self.delayed_actions = torch.zeros_like(self._raw_actions)
         self.torques = torch.zeros_like(self._raw_actions)
+        self._prev_dof_vel = torch.zeros_like(self._raw_actions)
         self.kp = torch.tensor(G1["kp"], device=self.device)
         self.kd = torch.tensor(G1["kd"], device=self.device)
         self.scale = torch.tensor(G1["action_scale"], device=self.device)
@@ -99,6 +100,10 @@ class RplJointControl(ActionTerm):
         torques -= self.kd * joint_vel
         self.torques.copy_(torques.clamp(-self.effort_limits, self.effort_limits))
         self._entity.set_joint_effort_target(self.torques, joint_ids=self.joint_ids)
+        self._prev_dof_vel.copy_(joint_vel)
+
+    def get_prev_dof_vel(self):
+        return self._prev_dof_vel
 
     def reset(self, env_ids: torch.Tensor | slice | None = None) -> None:
         if env_ids is None:
@@ -108,6 +113,7 @@ class RplJointControl(ActionTerm):
             self.clipped_actions,
             self.delayed_actions,
             self.torques,
+            self._prev_dof_vel,
             self._action_queue,
         ):
             buffer[env_ids] = 0
@@ -117,7 +123,8 @@ class RplJointControl(ActionTerm):
                 if isinstance(env_ids, slice)
                 else env_ids.cpu()
             )
-            self._episode_count[ids_cpu] += 1
+            if self.cfg.increment_episode_count:
+                self._episode_count[ids_cpu] += 1
             self._draw_delay(
                 ids_cpu, STAGE_RESET, "randomize_action_delay", self.delay_scale
             )

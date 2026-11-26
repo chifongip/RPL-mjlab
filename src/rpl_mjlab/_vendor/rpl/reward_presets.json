@@ -1,0 +1,1328 @@
+{
+  "base": {
+    "terms": {
+      "tracking_lin_vel_x": {
+        "func": "rpl_training.terms.reward:tracking_lin_vel_x",
+        "params": {
+          "tracking_sigma": 0.25
+        },
+        "weight": 4.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "tracking_lin_vel_y": {
+        "func": "rpl_training.terms.reward:tracking_lin_vel_y",
+        "params": {
+          "tracking_sigma": 0.25
+        },
+        "weight": 1.5,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "tracking_ang_vel": {
+        "func": "holosoma.managers.reward.terms.locomotion:tracking_ang_vel",
+        "params": {
+          "tracking_sigma": 0.25
+        },
+        "weight": 4.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "tracking_heading": {
+        "func": "rpl_training.terms.reward:tracking_heading",
+        "params": {
+          "tracking_sigma": 0.25,
+          "terrain_type_mask": [
+            "stepping_stones_columns"
+          ]
+        },
+        "weight": 2.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "tracking_stance_base_height": {
+        "func": "rpl_training.terms.reward:tracking_stance_base_height",
+        "params": {
+          "tracking_sigma": 0.05
+        },
+        "weight": 4.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "tracking_torso_orientation_tapping": {
+        "func": "rpl_training.terms.reward:tracking_torso_orientation_tapping",
+        "params": {
+          "tracking_sigma": 0.05
+        },
+        "weight": 1.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "tracking_torso_orientation_stance": {
+        "func": "rpl_training.terms.reward:tracking_torso_orientation_stance",
+        "params": {
+          "tracking_sigma": 0.05
+        },
+        "weight": 4.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "terrain_progress": {
+        "func": "rpl_training.terms.reward:terrain_progress",
+        "params": {
+          "global_mean": true
+        },
+        "weight": 2.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_lin_vel_z": {
+        "func": "rpl_training.terms.reward:penalty_lin_vel_z",
+        "params": {
+          "terrain_type_mask": [
+            "flat",
+            "curb",
+            "slopes",
+            "slope_up",
+            "slope_down",
+            "stairs_up",
+            "stairs_down"
+          ]
+        },
+        "weight": -2.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_ang_vel_xy": {
+        "func": "holosoma.managers.reward.terms.locomotion:penalty_ang_vel_xy",
+        "params": {},
+        "weight": -0.05,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_orientation": {
+        "func": "holosoma.managers.reward.terms.locomotion:penalty_orientation",
+        "params": {
+          "walk_only": true
+        },
+        "weight": -1.5,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_base_roll_orientation": {
+        "func": "rpl_training.terms.reward:penalty_base_roll_orientation",
+        "params": {},
+        "weight": -1.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_base_pitch_orientation": {
+        "func": "rpl_training.terms.reward:penalty_base_pitch_orientation",
+        "params": {},
+        "weight": -1.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_lower_body_torques": {
+        "func": "rpl_training.terms.reward:penalty_lower_body_torques",
+        "params": {
+          "use_all_lower_dofs": true
+        },
+        "weight": -4e-05,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_lower_body_dof_vel": {
+        "func": "rpl_training.terms.reward:penalty_lower_body_dof_vel",
+        "params": {
+          "use_all_lower_dofs": true
+        },
+        "weight": -0.0001,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_lower_body_dof_acc": {
+        "func": "rpl_training.terms.reward:penalty_lower_body_dof_acc",
+        "params": {
+          "use_all_lower_dofs": true,
+          "falcon_control_step": true
+        },
+        "weight": -2.5e-07,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_lower_body_action_rate": {
+        "func": "rpl_training.terms.reward:penalty_lower_body_action_rate",
+        "params": {},
+        "weight": -0.5,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "limits_lower_body_dof_pos": {
+        "func": "rpl_training.terms.reward:limits_lower_body_dof_pos",
+        "params": {},
+        "weight": -5.0,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "limits_lower_body_dof_vel": {
+        "func": "rpl_training.terms.reward:limits_lower_body_dof_vel",
+        "params": {},
+        "weight": 0.0,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "limits_lower_body_torque": {
+        "func": "rpl_training.terms.reward:limits_lower_body_torque",
+        "params": {},
+        "weight": 0.0,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_feet_contact_forces": {
+        "func": "rpl_training.terms.reward:penalty_feet_contact_forces",
+        "params": {
+          "locomotion_max_contact_force": 350.0,
+          "terrain_type_mask": [
+            "flat",
+            "curb",
+            "slopes",
+            "slope_up",
+            "slope_down",
+            "stairs_up",
+            "stairs_down"
+          ],
+          "add_ee_force_z": true
+        },
+        "weight": -0.01,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_stumble": {
+        "func": "rpl_training.terms.reward:penalty_stumble",
+        "params": {
+          "terrain_type_mask": [
+            "flat",
+            "curb",
+            "stepping_stones_columns",
+            "stairs_up",
+            "stairs_down",
+            "gap"
+          ],
+          "stumble_ratio": 0.5
+        },
+        "weight": -10.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_contact_no_vel": {
+        "func": "rpl_training.terms.reward:penalty_contact_no_vel",
+        "params": {},
+        "weight": -0.2,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_feet_ori": {
+        "func": "rpl_training.terms.reward:penalty_feet_ori",
+        "params": {
+          "terrain_type_mask": [
+            "flat",
+            "curb",
+            "stairs_up",
+            "gap"
+          ],
+          "feet_ori_multiply_scale": 0.1,
+          "use_filtered_contact": true
+        },
+        "weight": -2.0,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_ankle_roll": {
+        "func": "rpl_training.terms.reward:penalty_ankle_roll",
+        "params": {},
+        "weight": -2.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "feet_air_time": {
+        "func": "rpl_training.terms.reward:feet_air_time",
+        "params": {
+          "use_filtered_contact": true
+        },
+        "weight": 1.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "base_height": {
+        "func": "rpl_training.terms.reward:base_height",
+        "params": {
+          "desired_base_height": 0.75,
+          "reduce_terrain_type_mask": [
+            "stairs_up",
+            "stairs_down"
+          ],
+          "reduction_factor": 0.75,
+          "max_delta_height_range": 0.6
+        },
+        "weight": -25.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "termination": {
+        "func": "holosoma.managers.reward.terms.locomotion:termination",
+        "params": {},
+        "weight": -250.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "feet_heading_alignment": {
+        "func": "rpl_training.terms.reward:feet_heading_alignment",
+        "params": {},
+        "weight": -0.25,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_close_feet_xy": {
+        "func": "holosoma.managers.reward.terms.locomotion:penalty_close_feet_xy",
+        "params": {
+          "close_feet_threshold": 0.16,
+          "mode": "norm"
+        },
+        "weight": -10.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_close_knees_xy": {
+        "func": "rpl_training.terms.reward:penalty_close_knees_xy",
+        "params": {
+          "close_knees_threshold": 0.18
+        },
+        "weight": -10.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_hip_pos": {
+        "func": "rpl_training.terms.reward:penalty_hip_pos",
+        "params": {
+          "terrain_type_mask": [
+            "flat",
+            "curb",
+            "slopes",
+            "slope_up",
+            "slope_down",
+            "stairs_up",
+            "stairs_down"
+          ],
+          "reduction_scale": 0.25
+        },
+        "weight": -2.5,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_ang_vel_xy_torso": {
+        "func": "rpl_training.terms.reward:penalty_ang_vel_xy_torso",
+        "params": {},
+        "weight": -1.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_contact": {
+        "func": "rpl_training.terms.reward:penalty_contact",
+        "params": {},
+        "weight": -4.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_negative_knee_joint": {
+        "func": "rpl_training.terms.reward:penalty_negative_knee_joint",
+        "params": {
+          "knee_joint_min_threshold": 0.02
+        },
+        "weight": -1.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_diff_feet_air_time": {
+        "func": "rpl_training.terms.reward:penalty_diff_feet_air_time",
+        "params": {
+          "terrain_type_mask": [
+            "flat",
+            "curb",
+            "stairs_up",
+            "stairs_down"
+          ]
+        },
+        "weight": -2.5,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_foothold": {
+        "func": "rpl_training.terms.reward:penalty_foothold",
+        "params": {
+          "foothold_epsilon": 0.05,
+          "foothold_num_samples_long": 10,
+          "foothold_num_samples_wide": 5,
+          "terrain_type_mask": [
+            "curb",
+            "stepping_stones_columns",
+            "slopes",
+            "slope_up",
+            "slope_down",
+            "stairs_up",
+            "stairs_down",
+            "gap"
+          ],
+          "falcon_heightfield": true
+        },
+        "weight": -10.0,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "penalty_feet_edge": {
+        "func": "rpl_training.terms.reward:penalty_feet_edge",
+        "params": {
+          "terrain_type_mask": [
+            "curb",
+            "stepping_stones_columns"
+          ],
+          "use_filtered_contact": true
+        },
+        "weight": 0.0,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "lower_body"
+      },
+      "tracking_upper_body_dofs": {
+        "func": "rpl_training.terms.reward:tracking_upper_body_dofs",
+        "params": {
+          "tracking_sigma": 0.1
+        },
+        "weight": 4.0,
+        "tags": [],
+        "ma_reward_group": "upper_body"
+      },
+      "penalty_upper_body_action_rate": {
+        "func": "rpl_training.terms.reward:penalty_upper_body_action_rate",
+        "params": {},
+        "weight": -0.5,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "upper_body"
+      },
+      "penalty_upper_body_torques": {
+        "func": "rpl_training.terms.reward:penalty_upper_body_torques",
+        "params": {},
+        "weight": -1e-05,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "upper_body"
+      },
+      "penalty_upper_body_dof_vel": {
+        "func": "rpl_training.terms.reward:penalty_upper_body_dof_vel",
+        "params": {},
+        "weight": -0.001,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "upper_body"
+      },
+      "penalty_upper_body_dof_acc": {
+        "func": "rpl_training.terms.reward:penalty_upper_body_dof_acc",
+        "params": {
+          "falcon_control_step": true
+        },
+        "weight": -2.5e-07,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "upper_body"
+      },
+      "limits_upper_body_dof_pos": {
+        "func": "rpl_training.terms.reward:limits_upper_body_dof_pos",
+        "params": {},
+        "weight": -5.0,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "upper_body"
+      },
+      "penalty_ee_lin_acc": {
+        "func": "rpl_training.terms.reward:penalty_ee_lin_acc",
+        "params": {},
+        "weight": -0.1,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "upper_body"
+      },
+      "penalty_ee_ang_acc": {
+        "func": "rpl_training.terms.reward:penalty_ee_ang_acc",
+        "params": {},
+        "weight": -0.01,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "upper_body"
+      },
+      "limits_upper_body_dof_vel": {
+        "func": "rpl_training.terms.reward:limits_upper_body_dof_vel",
+        "params": {},
+        "weight": -5.0,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "upper_body"
+      },
+      "limits_upper_body_torque": {
+        "func": "rpl_training.terms.reward:limits_upper_body_torque",
+        "params": {},
+        "weight": -0.1,
+        "tags": [
+          "penalty_curriculum"
+        ],
+        "ma_reward_group": "upper_body"
+      },
+      "tracking_walk_base_height": {
+        "func": "rpl_training.terms.reward:tracking_walk_base_height",
+        "params": {
+          "tracking_sigma": 0.05,
+          "terrain_type_mask": [
+            "flat"
+          ]
+        },
+        "weight": 1.0,
+        "tags": [],
+        "ma_reward_group": "lower_body"
+      }
+    },
+    "only_positive_rewards": false,
+    "multi_agent_body_keys": [
+      "lower_body",
+      "upper_body"
+    ]
+  },
+  "profiles": {
+    "stones": {
+      "tracking_lin_vel_x": {
+        "weight": 5.0
+      },
+      "penalty_feet_contact_forces": {
+        "weight": -0.0025
+      },
+      "penalty_contact_no_vel": {
+        "weight": -1.0
+      },
+      "penalty_feet_ori": {
+        "params": {
+          "terrain_type_mask": [
+            "flat",
+            "curb",
+            "stairs_up",
+            "gap",
+            "stepping_stones_columns"
+          ],
+          "feet_ori_multiply_scale": 0.1,
+          "use_filtered_contact": true
+        },
+        "weight": -0.25
+      },
+      "penalty_feet_edge": {
+        "weight": -5.0
+      }
+    },
+    "stairs": {
+      "tracking_lin_vel_x": {
+        "weight": 6.0
+      },
+      "penalty_stumble": {
+        "weight": -50.0
+      },
+      "penalty_contact_no_vel": {
+        "weight": -1.0
+      },
+      "penalty_feet_ori": {
+        "weight": -1.0
+      }
+    },
+    "slopes": {
+      "tracking_lin_vel_x": {
+        "weight": 6.0
+      },
+      "penalty_contact_no_vel": {
+        "weight": -1.0
+      }
+    }
+  },
+  "robot": {
+    "foot_body_name": "ankle_roll_link",
+    "knee_name": "knee_link",
+    "torso_name": "torso_link",
+    "feet_front_offset_in_body": [
+      0.025,
+      0.0,
+      0.0
+    ],
+    "feet_back_offset_in_body": [
+      0.025,
+      0.0,
+      0.0
+    ],
+    "feet_left_offset_in_body": [
+      0.025,
+      0.05,
+      0.0
+    ],
+    "feet_right_offset_in_body": [
+      0.025,
+      -0.05,
+      0.0
+    ],
+    "waist_yaw_dof_name": "waist_yaw_joint",
+    "left_foot_mesh": "left_ankle_roll_link",
+    "right_foot_mesh": "right_ankle_roll_link",
+    "lower_body_torque_penalty_dof_names": [
+      "left_knee_joint",
+      "right_knee_joint"
+    ],
+    "lower_body_vel_penalty_dof_names": [
+      "left_hip_pitch_joint",
+      "left_knee_joint",
+      "left_ankle_pitch_joint",
+      "left_ankle_roll_joint",
+      "right_hip_pitch_joint",
+      "right_knee_joint",
+      "right_ankle_pitch_joint",
+      "right_ankle_roll_joint"
+    ],
+    "lower_body_acc_penalty_dof_names": [
+      "left_hip_pitch_joint",
+      "left_knee_joint",
+      "left_ankle_pitch_joint",
+      "left_ankle_roll_joint",
+      "right_hip_pitch_joint",
+      "right_knee_joint",
+      "right_ankle_pitch_joint",
+      "right_ankle_roll_joint"
+    ],
+    "left_ankle_dof_names": [
+      "left_ankle_pitch_joint",
+      "left_ankle_roll_joint"
+    ],
+    "right_ankle_dof_names": [
+      "right_ankle_pitch_joint",
+      "right_ankle_roll_joint"
+    ],
+    "hips_dof_names": [
+      "left_hip_pitch_joint",
+      "left_hip_roll_joint",
+      "left_hip_yaw_joint",
+      "right_hip_pitch_joint",
+      "right_hip_roll_joint",
+      "right_hip_yaw_joint"
+    ],
+    "knee_dof_names": [
+      "left_knee_joint",
+      "right_knee_joint"
+    ],
+    "knee_joint_min_threshold": 0.2
+  },
+  "foot_samples": [
+    [
+      [
+        -0.05543103441596031,
+        -0.017860256135463715,
+        0.0
+      ],
+      [
+        -0.05543103441596031,
+        -0.008895037695765495,
+        0.0
+      ],
+      [
+        -0.05543103441596031,
+        7.018183532636613e-05,
+        0.0
+      ],
+      [
+        -0.05543103441596031,
+        0.009035401046276093,
+        0.0
+      ],
+      [
+        -0.05543103441596031,
+        0.018000619485974312,
+        0.0
+      ],
+      [
+        -0.034610360860824585,
+        -0.024043334648013115,
+        0.0
+      ],
+      [
+        -0.034610360860824585,
+        -0.012002764269709587,
+        0.0
+      ],
+      [
+        -0.034610360860824585,
+        3.7805970350746065e-05,
+        0.0
+      ],
+      [
+        -0.034610360860824585,
+        0.012078376486897469,
+        0.0
+      ],
+      [
+        -0.034610360860824585,
+        0.024118946865200996,
+        0.0
+      ],
+      [
+        -0.013789689168334007,
+        -0.02555868588387966,
+        0.0
+      ],
+      [
+        -0.013789689168334007,
+        -0.012758955359458923,
+        0.0
+      ],
+      [
+        -0.013789689168334007,
+        4.0775459638098255e-05,
+        0.0
+      ],
+      [
+        -0.013789689168334007,
+        0.012840506620705128,
+        0.0
+      ],
+      [
+        -0.013789689168334007,
+        0.02564023621380329,
+        0.0
+      ],
+      [
+        0.007030982989817858,
+        -0.027074037119746208,
+        0.0
+      ],
+      [
+        0.007030982989817858,
+        -0.01351514644920826,
+        0.0
+      ],
+      [
+        0.007030982989817858,
+        4.3744948925450444e-05,
+        0.0
+      ],
+      [
+        0.007030982989817858,
+        0.013602635823190212,
+        0.0
+      ],
+      [
+        0.007030982989817858,
+        0.027161527425050735,
+        0.0
+      ],
+      [
+        0.027851654216647148,
+        -0.028589388355612755,
+        0.0
+      ],
+      [
+        0.027851654216647148,
+        -0.014271336607635021,
+        0.0
+      ],
+      [
+        0.027851654216647148,
+        4.671444185078144e-05,
+        0.0
+      ],
+      [
+        0.027851654216647148,
+        0.014364765956997871,
+        0.0
+      ],
+      [
+        0.027851654216647148,
+        0.02868281677365303,
+        0.0
+      ],
+      [
+        0.048672325909137726,
+        -0.029995594173669815,
+        0.0
+      ],
+      [
+        0.048672325909137726,
+        -0.01497307512909174,
+        0.0
+      ],
+      [
+        0.048672325909137726,
+        4.944299507769756e-05,
+        0.0
+      ],
+      [
+        0.048672325909137726,
+        0.015071961097419262,
+        0.0
+      ],
+      [
+        0.048672325909137726,
+        0.030094480141997337,
+        0.0
+      ],
+      [
+        0.06949299573898315,
+        -0.030166789889335632,
+        0.0
+      ],
+      [
+        0.06949299573898315,
+        -0.01505521684885025,
+        0.0
+      ],
+      [
+        0.06949299573898315,
+        5.6355529522988945e-05,
+        0.0
+      ],
+      [
+        0.06949299573898315,
+        0.01516792830079794,
+        0.0
+      ],
+      [
+        0.06949299573898315,
+        0.030279500409960747,
+        0.0
+      ],
+      [
+        0.09031367301940918,
+        -0.029714226722717285,
+        0.0
+      ],
+      [
+        0.09031367301940918,
+        -0.014824040234088898,
+        0.0
+      ],
+      [
+        0.09031367301940918,
+        6.614567246288061e-05,
+        0.0
+      ],
+      [
+        0.09031367301940918,
+        0.014956331811845303,
+        0.0
+      ],
+      [
+        0.09031367301940918,
+        0.029846517369151115,
+        0.0
+      ],
+      [
+        0.11113434284925461,
+        -0.027602963149547577,
+        0.0
+      ],
+      [
+        0.11113434284925461,
+        -0.013772068545222282,
+        0.0
+      ],
+      [
+        0.11113434284925461,
+        5.8825960877584293e-05,
+        0.0
+      ],
+      [
+        0.11113434284925461,
+        0.013889720663428307,
+        0.0
+      ],
+      [
+        0.11113434284925461,
+        0.0277206152677536,
+        0.0
+      ],
+      [
+        0.13195501267910004,
+        -0.019821353256702423,
+        0.0
+      ],
+      [
+        0.13195501267910004,
+        -0.00989063922315836,
+        0.0
+      ],
+      [
+        0.13195501267910004,
+        4.007548341178335e-05,
+        0.0
+      ],
+      [
+        0.13195501267910004,
+        0.009970789775252342,
+        0.0
+      ],
+      [
+        0.13195501267910004,
+        0.01990150474011898,
+        0.0
+      ]
+    ],
+    [
+      [
+        -0.05543103441596031,
+        -0.018000619485974312,
+        0.0
+      ],
+      [
+        -0.05543103441596031,
+        -0.009035401046276093,
+        0.0
+      ],
+      [
+        -0.05543103441596031,
+        -7.018183532636613e-05,
+        0.0
+      ],
+      [
+        -0.05543103441596031,
+        0.008895037695765495,
+        0.0
+      ],
+      [
+        -0.05543103441596031,
+        0.017860256135463715,
+        0.0
+      ],
+      [
+        -0.034610360860824585,
+        -0.024118946865200996,
+        0.0
+      ],
+      [
+        -0.034610360860824585,
+        -0.012078376486897469,
+        0.0
+      ],
+      [
+        -0.034610360860824585,
+        -3.7805970350746065e-05,
+        0.0
+      ],
+      [
+        -0.034610360860824585,
+        0.012002764269709587,
+        0.0
+      ],
+      [
+        -0.034610360860824585,
+        0.024043334648013115,
+        0.0
+      ],
+      [
+        -0.013789689168334007,
+        -0.02564023621380329,
+        0.0
+      ],
+      [
+        -0.013789689168334007,
+        -0.012840506620705128,
+        0.0
+      ],
+      [
+        -0.013789689168334007,
+        -4.0775459638098255e-05,
+        0.0
+      ],
+      [
+        -0.013789689168334007,
+        0.012758955359458923,
+        0.0
+      ],
+      [
+        -0.013789689168334007,
+        0.02555868588387966,
+        0.0
+      ],
+      [
+        0.007030982989817858,
+        -0.027161527425050735,
+        0.0
+      ],
+      [
+        0.007030982989817858,
+        -0.013602635823190212,
+        0.0
+      ],
+      [
+        0.007030982989817858,
+        -4.3744948925450444e-05,
+        0.0
+      ],
+      [
+        0.007030982989817858,
+        0.01351514644920826,
+        0.0
+      ],
+      [
+        0.007030982989817858,
+        0.027074037119746208,
+        0.0
+      ],
+      [
+        0.027851654216647148,
+        -0.02868281677365303,
+        0.0
+      ],
+      [
+        0.027851654216647148,
+        -0.014364765956997871,
+        0.0
+      ],
+      [
+        0.027851654216647148,
+        -4.671444185078144e-05,
+        0.0
+      ],
+      [
+        0.027851654216647148,
+        0.014271336607635021,
+        0.0
+      ],
+      [
+        0.027851654216647148,
+        0.028589388355612755,
+        0.0
+      ],
+      [
+        0.048672325909137726,
+        -0.030094480141997337,
+        0.0
+      ],
+      [
+        0.048672325909137726,
+        -0.015071961097419262,
+        0.0
+      ],
+      [
+        0.048672325909137726,
+        -4.944299507769756e-05,
+        0.0
+      ],
+      [
+        0.048672325909137726,
+        0.01497307512909174,
+        0.0
+      ],
+      [
+        0.048672325909137726,
+        0.029995594173669815,
+        0.0
+      ],
+      [
+        0.06949299573898315,
+        -0.030279500409960747,
+        0.0
+      ],
+      [
+        0.06949299573898315,
+        -0.01516792830079794,
+        0.0
+      ],
+      [
+        0.06949299573898315,
+        -5.6355529522988945e-05,
+        0.0
+      ],
+      [
+        0.06949299573898315,
+        0.01505521684885025,
+        0.0
+      ],
+      [
+        0.06949299573898315,
+        0.030166789889335632,
+        0.0
+      ],
+      [
+        0.09031367301940918,
+        -0.029846517369151115,
+        0.0
+      ],
+      [
+        0.09031367301940918,
+        -0.014956331811845303,
+        0.0
+      ],
+      [
+        0.09031367301940918,
+        -6.614567246288061e-05,
+        0.0
+      ],
+      [
+        0.09031367301940918,
+        0.014824040234088898,
+        0.0
+      ],
+      [
+        0.09031367301940918,
+        0.029714226722717285,
+        0.0
+      ],
+      [
+        0.11113434284925461,
+        -0.0277206152677536,
+        0.0
+      ],
+      [
+        0.11113434284925461,
+        -0.013889720663428307,
+        0.0
+      ],
+      [
+        0.11113434284925461,
+        -5.8825960877584293e-05,
+        0.0
+      ],
+      [
+        0.11113434284925461,
+        0.013772068545222282,
+        0.0
+      ],
+      [
+        0.11113434284925461,
+        0.027602963149547577,
+        0.0
+      ],
+      [
+        0.13195501267910004,
+        -0.01990150474011898,
+        0.0
+      ],
+      [
+        0.13195501267910004,
+        -0.009970789775252342,
+        0.0
+      ],
+      [
+        0.13195501267910004,
+        -4.007548341178335e-05,
+        0.0
+      ],
+      [
+        0.13195501267910004,
+        0.00989063922315836,
+        0.0
+      ],
+      [
+        0.13195501267910004,
+        0.019821353256702423,
+        0.0
+      ]
+    ]
+  ],
+  "distill_order": [
+    "tracking_lin_vel_x",
+    "tracking_lin_vel_y",
+    "tracking_ang_vel",
+    "tracking_heading",
+    "tracking_stance_base_height",
+    "tracking_torso_orientation_tapping",
+    "tracking_torso_orientation_stance",
+    "terrain_progress",
+    "penalty_lin_vel_z",
+    "penalty_ang_vel_xy",
+    "penalty_orientation",
+    "penalty_base_roll_orientation",
+    "penalty_base_pitch_orientation",
+    "penalty_lower_body_torques",
+    "penalty_lower_body_dof_vel",
+    "penalty_lower_body_dof_acc",
+    "penalty_lower_body_action_rate",
+    "limits_lower_body_dof_pos",
+    "limits_lower_body_dof_vel",
+    "limits_lower_body_torque",
+    "penalty_feet_contact_forces",
+    "penalty_stumble",
+    "penalty_contact_no_vel",
+    "penalty_feet_ori",
+    "penalty_ankle_roll",
+    "feet_air_time",
+    "base_height",
+    "termination",
+    "feet_heading_alignment",
+    "penalty_close_feet_xy",
+    "penalty_close_knees_xy",
+    "penalty_hip_pos",
+    "penalty_hip_roll",
+    "penalty_ang_vel_xy_torso",
+    "penalty_contact",
+    "penalty_negative_knee_joint",
+    "penalty_diff_feet_air_time",
+    "penalty_foothold",
+    "penalty_feet_edge",
+    "tracking_upper_body_dofs",
+    "penalty_upper_body_action_rate",
+    "penalty_upper_body_torques",
+    "penalty_upper_body_dof_vel",
+    "penalty_upper_body_dof_acc",
+    "limits_upper_body_dof_pos",
+    "penalty_ee_lin_acc",
+    "penalty_ee_ang_acc",
+    "limits_upper_body_dof_vel",
+    "limits_upper_body_torque"
+  ],
+  "distill_patches": {
+    "tracking_torso_orientation_tapping": {
+      "ma_reward_group": "shared"
+    },
+    "tracking_torso_orientation_stance": {
+      "ma_reward_group": "shared"
+    },
+    "terrain_progress": {
+      "params": {},
+      "ma_reward_group": "shared"
+    },
+    "penalty_lin_vel_z": {
+      "params": {}
+    },
+    "penalty_orientation": {
+      "params": {}
+    },
+    "penalty_lower_body_torques": {
+      "params": {},
+      "weight": -1e-05
+    },
+    "penalty_lower_body_dof_vel": {
+      "params": {}
+    },
+    "penalty_lower_body_dof_acc": {
+      "params": {}
+    },
+    "penalty_feet_contact_forces": {
+      "params": {
+        "locomotion_max_contact_force": 350.0,
+        "terrain_type_mask": [
+          "slopes",
+          "stairs_up",
+          "stairs_down"
+        ]
+      }
+    },
+    "penalty_stumble": {
+      "params": {
+        "terrain_type_mask": [
+          "stepping_stones_columns",
+          "stairs_up",
+          "stairs_down"
+        ],
+        "stumble_ratio": 0.5
+      }
+    },
+    "penalty_feet_ori": {
+      "params": {
+        "terrain_type_mask": [
+          "stairs_up"
+        ],
+        "feet_ori_multiply_scale": 0.1
+      }
+    },
+    "feet_air_time": {
+      "params": {}
+    },
+    "base_height": {
+      "params": {
+        "desired_base_height": 0.75
+      }
+    },
+    "termination": {
+      "ma_reward_group": "shared"
+    },
+    "penalty_close_feet_xy": {
+      "params": {
+        "close_feet_threshold": 0.15
+      }
+    },
+    "penalty_close_knees_xy": {
+      "params": {
+        "close_knees_threshold": 0.16
+      }
+    },
+    "penalty_hip_pos": {
+      "params": {}
+    },
+    "penalty_hip_roll": {
+      "func": "rpl_training.terms.reward:penalty_hip_roll",
+      "params": {},
+      "weight": -2.5,
+      "tags": [],
+      "ma_reward_group": "lower_body"
+    },
+    "penalty_negative_knee_joint": {
+      "params": {}
+    },
+    "penalty_diff_feet_air_time": {
+      "params": {
+        "terrain_type_mask": [
+          "stairs_up",
+          "stairs_down"
+        ]
+      }
+    },
+    "penalty_foothold": {
+      "func": "holosoma.managers.reward.terms.locomotion:penalty_foothold",
+      "params": {
+        "foothold_epsilon": 0.05,
+        "foothold_num_samples_long": 10,
+        "foothold_num_samples_wide": 5
+      }
+    },
+    "penalty_feet_edge": {
+      "params": {
+        "terrain_type_mask": [
+          "stepping_stones_columns"
+        ]
+      }
+    },
+    "penalty_upper_body_dof_acc": {
+      "params": {}
+    }
+  }
+}
