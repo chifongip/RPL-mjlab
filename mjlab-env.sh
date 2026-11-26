@@ -8,7 +8,7 @@ usage() {
     cat <<'EOF'
 Usage:
   mjlab-env.sh sync {cu130|cu126|cpu} [uv sync options]
-  mjlab-env.sh run <command> [args...]
+  mjlab-env.sh run <venv-command> [args...]
 
 The sibling mjlab checkout supplies the project and lockfile. The virtual
 environment lives in RPL-mjlab/.venv. Set UV_CACHE_DIR to reuse another cache.
@@ -42,4 +42,11 @@ if [[ $# -eq 0 ]]; then
     usage >&2
     exit 2
 fi
-exec uv run --project "$mjlab_dir" --no-sync -- "$@"
+venv_command="$UV_PROJECT_ENVIRONMENT/bin/$1"
+shift
+if [[ ! -x "$venv_command" ]]; then
+    printf 'Command is missing from the MJLab environment at %s. Run mjlab-env.sh sync first.\n' \
+        "$venv_command" >&2
+    exit 1
+fi
+exec uv run --project "$mjlab_dir" --no-sync -- "$venv_command" "$@"

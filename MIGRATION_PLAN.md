@@ -8,7 +8,7 @@ Port the released Unitree G1 29-DoF training workflow in two stages. First repro
 | [Holosoma submodule](../RPL/thirdparty/holosoma) | `91647eed1ba82db3b242cd1057035ab76b63c5c0` | PPO-MA, DAgger-MA MoE, terrain generation, and Warp depth |
 | [MJLab](../mjlab) | `d872bfd2b048da657345c07669172fa284b38abf` | Target simulator API, task registry, and UV dependency lock |
 
-When FAR-FALCON and RPL differ, follow the released RPL preset and record the difference. For example, RPL distillation inserts 1 m of spacing between terrain tiles, while the original FAR-FALCON DAgger setting used 0 m. [RPL terrain presets](../RPL/rpl_training/config_values/terrain.py)
+When the paper or FAR-FALCON differs from the pinned RPL release, follow the released RPL code and record the difference. For example, RPL distillation inserts 1 m of spacing between terrain tiles, while the original FAR-FALCON DAgger setting used 0 m. [Paper and source differences](docs/PAPER_SOURCE_DIFFERENCES.md) · [RPL terrain presets](../RPL/rpl_training/config_values/terrain.py)
 
 ## Phase 0 — UV environment and IsaacGym baseline
 
@@ -36,7 +36,11 @@ RPL-mjlab/mjlab-env.sh run train Mjlab-Velocity-Flat-Unitree-G1 \
 
 Use `sync cu126` when the host requires the CUDA 12.6 build. For CPU-only checks, use `sync cpu`, skip the CUDA assertion and device name lookup, and pass `--gpu-ids None` to the training command. The one-iteration G1 run exercises MJLab's installation and training entry point before any RPL task is registered. [MJLab installation](../mjlab/docs/source/installation.rst) · [Training CLI](../mjlab/docs/source/training/rsl_rl.rst)
 
-**Status.** UV created the Python 3.13.1 environment and resolved the local checkout from its lockfile. Online sync failed to resolve the package host, and offline sync could not find the locked PyTorch wheels. This session has no NVIDIA device access. The existing RPL training parity suite passed all 70 tests in the local `hsgym` environment against the pinned RPL and Holosoma sources. [RPL parity tests](../RPL/rpl_training/tests)
+**MJLab setup verified.** The CUDA 13.0 UV sync completed in the host terminal. The shared Python 3.13.1 environment imports the local MJLab checkout with MuJoCo 4.0.1 and PyTorch 2.14.0+cu130. The native flat G1 task completed one training iteration with 32 environments and 768 steps on both CPU and the RTX 4090 Laptop GPU. Each run saved a checkpoint. GPU execution used an approved host command. [Local CPU smoke artifacts](logs/rsl_rl/g1_velocity/2026-11-26_11-33-16) · [Local GPU smoke artifacts](logs/rsl_rl/g1_velocity/2026-11-26_11-35-25)
+
+**CPU reference results.** All 70 RPL training parity tests passed. IsaacGym CPU completed one iteration for each expert preset with eight environments and one distillation iteration with 20 environments. The distillation run loaded all four teachers for both bodies and recorded losses for all four routes. Each run produced a checkpoint and ONNX export. [RPL parity tests](../RPL/rpl_training/tests) · [Local CPU run artifacts](artifacts/reference/isaacgym_cpu)
+
+With the reference `hsgym` environment active, run `python -B RPL-mjlab/scripts/capture_reference.py` from `RPL-Migration`. It writes the five resolved release presets, asset hashes, and a CPU fixture for nominal G1 joint control to `RPL-mjlab/artifacts/reference`. The fixture captures the torques returned by Holosoma at each physics substep and covers action clipping, upper-body delay, and a partial reset. [Baseline capture script](scripts/capture_reference.py)
 
 **Exit criteria.** Verify the local MJLab import, CUDA access, and the one-iteration G1 run on the training host. On the IsaacGym host, capture resolved configs, asset and checkpoint hashes, fixed inputs and outputs for the parity checks, and short reference rollouts. Record seed, world size, environment count, control timing, and evaluation settings with each capture.
 
@@ -56,6 +60,8 @@ Use `sync cu126` when the host requires the CUDA 12.6 build. For CPU-only checks
 
 **Exit criteria.** Run the RPL parity cases against the port with fixed inputs and sampled events. Compare terrain IDs and masks exactly and check each command, observation, reward, and wrench output against the reference fixture. Verify state and history across staggered resets.
 
+**Contact friction.** A CPU IsaacGym probe assigned robot shape friction from −0.6 to 1.0 on a plane with friction 1.0. The assigned values survived the property write and changed how quickly a sliding box slowed, including for negative samples. With the same coefficients, MuJoCo 4.0.1 default geom mixing produced contact friction 1.0 for every sample. Explicit MuJoCo contact pairs reproduced the arithmetic mean at the contact coefficient level. Verify that mapping against GPU IsaacGym on the G1 terrain contacts before using it in training. [RPL friction randomization](../RPL/thirdparty/holosoma/src/holosoma/holosoma/managers/randomization/terms/locomotion.py) · [MJLab pair friction](../mjlab/docs/source/randomization.rst#pair-friction-and-isotropic-friction)
+
 ## Phase 3 — Terrain experts with PPO-MA
 
 Keep the pinned PPO-MA algorithm and model definitions where they can be reused independently of IsaacGym. Add a thin adapter for named observations, concatenated actions, per-body rewards and timeouts, configuration, and checkpoints. Preserve the separate actors, critics and optimizers, lower-body height-map CNN, upper-body MLP, symmetry augmentation, and adaptive learning rate. Use the native MJLab PPO smoke run to verify the simulator and retain Holosoma PPO-MA semantics for RPL training. [PPO-MA implementation](../RPL/thirdparty/holosoma/src/holosoma/holosoma/agents/ppo/ppo_ma.py) · [RPL algorithm presets](../RPL/rpl_training/config_values/algo.py)
@@ -65,6 +71,8 @@ Start with stepping stones, then cover directional stairs and slopes. The releas
 **Exit criteria.** Compare fixed-batch actor and critic outputs, losses, timeout returns, and one optimizer update. Run a short expert job, resume from its checkpoint, and verify rollout size and updates on single and multiple GPUs. Evaluate all terrain presets over the same direction, difficulty, and command cases as the IsaacGym baseline before accepting full expert runs.
 
 ## Phase 4 — Dual-depth student with DAgger-MA
+
+Use the release values for friction and horizontal camera FOV randomization. [Paper and source differences](docs/PAPER_SOURCE_DIFFERENCES.md)
 
 - Start with the shipped teachers so student bring-up can proceed independently of full expert training. Load both body networks strictly for each route. Keep the route order and terrain mix fixed at stepping stones 35%, slopes 15%, stairs up 25%, and stairs down 25%. Verify routing, local checkpoint lookup, per-terrain W&B overrides, and the optional replacement with newly trained teachers. [Distillation preset](../RPL/rpl_training/config_values/experiment.py) · [MoE routing and checkpoint loader](../RPL/thirdparty/holosoma/src/holosoma/holosoma/agents/dagger/dagger_ma_moe.py)
 - Port the reference Warp depth pipeline to MJLab body transforms and terrain geometry, or use MJLab ray casting after matching the fixture outputs. Preserve torso-mounted front and rear poses, projection and self-occlusion, camera randomization, noise, dropout, terrain-dependent occlusion shared across cameras, clip-before-resize, and bicubic antialiasing. Match 240×135 rays, 48×27 output, 10 Hz capture, a two-frame delay, and a two-frame observation stack updated every five policy steps. Preserve front/rear order and check staggered reset behavior. [RPL camera preset](../RPL/rpl_training/config_values/camera.py) · [Depth parity tests](../RPL/rpl_training/tests/test_warp_depth_falcon.py)
