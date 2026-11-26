@@ -22,6 +22,8 @@ from rpl_mjlab.terrains.simplified import TILE_SIZE, Profile
 
 
 def _terrain_curriculum(env, env_ids):
+    if env_ids.numel() == 0:
+        return
     terrain = env.scene.terrain
     locomotion = env.command_manager.get_command(LOCOMOTION_COMMAND)[env_ids, :2]
     motion = env.command_manager.get_term(UPPER_BODY_COMMAND).motion
@@ -35,6 +37,8 @@ def _terrain_curriculum(env, env_ids):
 
 
 def _command_scale_curriculum(env, env_ids, distill):
+    if env_ids.numel() == 0:
+        return
     locomotion = env.command_manager.get_term(LOCOMOTION_COMMAND)
     motion = env.command_manager.get_term(UPPER_BODY_COMMAND)
     steps = env.episode_length_buf[env_ids]
@@ -57,16 +61,18 @@ def _command_scale_curriculum(env, env_ids, distill):
 
 
 def _episode_length_curriculum(env, env_ids, distill):
-    prev = getattr(env, "rpl_average_episode_length", 0.0)
-    horizon = max(1, int(10000 * env.num_envs / 4096))
-    weight = min(len(env_ids) / horizon, 1.0)
-    average = prev * (1.0 - weight) + env.episode_length_buf[env_ids].float().mean() * weight
-    env.rpl_average_episode_length = average
+    average = getattr(env, "rpl_average_episode_length", 0.0)
+    if env_ids.numel() > 0:
+        horizon = max(1, int(10000 * env.num_envs / 4096))
+        weight = min(len(env_ids) / horizon, 1.0)
+        average = average * (1.0 - weight) + env.episode_length_buf[env_ids].float().mean() * weight
+        env.rpl_average_episode_length = average
     if not distill:
         rng_scale = getattr(env, "rpl_domain_rand_scale", 0.1)
-        # The released curriculum uses the episode average updated by the
-        # preceding tracker, and changes the scale once per reset batch.
-        scale = 1.0 - 1e-5 if average < 40 else 1.0 + 1e-5 if average > 210 else 1.0
+        # The average only changes on resets. The two scales update even
+        # when Holosoma calls the reset curricula with no finished episodes.
+        avg_steps = float(average)
+        scale = 1.0 - 1e-5 if avg_steps < 40 else 1.0 + 1e-5 if avg_steps > 210 else 1.0
         env.rpl_domain_rand_scale = min(rng_scale * scale, 1.0)
         env.action_manager.get_term("joint_control").delay_scale = env.rpl_domain_rand_scale
         penalty_scale = getattr(env, "rpl_reward_penalty_scale", 0.1)

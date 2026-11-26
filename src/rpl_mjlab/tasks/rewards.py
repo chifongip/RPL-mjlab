@@ -118,9 +118,12 @@ class RewardState:
         )
         self.terrain = _RewardTerrain(env)
         self.terrain_manager = SimpleNamespace(get_state=lambda _: self.terrain)
-        self.episode_length_buf = env.episode_length_buf
         self.left_ee_apply_force = env.hand_forces.force_b[:, 0]
         self.right_ee_apply_force = env.hand_forces.force_b[:, 1]
+
+    @property
+    def episode_length_buf(self):
+        return self.env.episode_length_buf
 
     def update(self):
         self.common_step_counter = self.env.common_step_counter

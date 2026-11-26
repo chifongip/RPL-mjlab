@@ -41,15 +41,9 @@ class HandForces:
         self.force_b = torch.zeros_like(self.force)
         self.point = torch.zeros_like(self.force)
         self.scale = torch.full((n, 1), 0.1, device=device)
-        self.ratio = self._draw_pair(1)
         self.extend_offset = self.force.new_tensor((0.18, -0.025, 0.0))
         self.zero_prob = self.force.new_tensor((1.0, 1.0, 0.25))
-        self.zero = self._draw_pair(3) < self.zero_prob
-        self.axis_scale = torch.distributions.Dirichlet(self.force.new_tensor([0.01, 0.01, 1.0])).sample((n,))
-        torch.randint(150, 251, (n, 1), device=device)
-        self.phase = self._draw_pair(1)
-        torch.rand(n, 1, device=device)
-        torch.randint(0, 2, (n, 1), device=device)
+        self.initialize_rollout()
 
         self._jacobian = torch.empty(n, 3, self.sim.mj_model.nv, device=device)
         self._jac_point = torch.empty(n, 3, device=device)
@@ -59,6 +53,23 @@ class HandForces:
             torch.full((n,), int(body), device=device, dtype=torch.int32) for body in self.hand_ids_sim
         ]
         self._jac_body_wp = [wp.from_torch(body) for body in self._jac_body]
+
+    def initialize_rollout(self):
+        """Recreate the stochastic force settings on a full training reset."""
+        n, device = self.env.num_envs, self.env.device
+        self.force.zero_()
+        self.force_b.zero_()
+        self.point.zero_()
+        self.ratio = self._draw_pair(1)
+        self.zero = self._draw_pair(3) < self.zero_prob
+        concentration = self.force.new_tensor([0.01, 0.01, 1.0])
+        self.axis_scale = torch.distributions.Dirichlet(concentration).sample((n,))
+        # Keep the release's draw order for its unused duration, flag, and
+        # tapping direction. The configured forces act only along world Z.
+        torch.randint(150, 251, (n, 1), device=device)
+        self.phase = self._draw_pair(1)
+        torch.rand(n, 1, device=device)
+        torch.randint(0, 2, (n, 1), device=device)
 
     def _draw_pair(self, width, count=None):
         n = self.env.num_envs if count is None else count

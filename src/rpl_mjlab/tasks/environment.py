@@ -125,6 +125,9 @@ class RplEnv(ManagerBasedRlEnv):
                 self.hand_forces.refresh_points()
         elif len(reset_ids) > 0:
             self._manual_reset_pending[reset_ids] = True
+        else:
+            # Holosoma invokes its reset curricula even for an empty batch.
+            self.curriculum_manager.compute(env_ids=reset_ids)
 
         self.sim.sense()
         self.obs_buf = self._live_observations()
@@ -166,9 +169,13 @@ class RplEnv(ManagerBasedRlEnv):
         """Prime training with the released zero-action control step."""
         env_ids = torch.arange(self.num_envs, device=self.device)
         self.common_step_counter = 0
-        self._reset_state(env_ids)
+        self.episode_length_buf.zero_()
+        self.termination_manager.terminated.zero_()
+        self.termination_manager.time_outs.zero_()
+        self.extras.clear()
         if self.hand_forces is not None:
-            self.hand_forces.point.zero_()
+            self.hand_forces.initialize_rollout()
+        self._reset_state(env_ids)
         action = torch.zeros(
             self.num_envs, self.action_manager.total_action_dim, device=self.device
         )

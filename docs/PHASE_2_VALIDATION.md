@@ -1,6 +1,6 @@
 # Phase 2 validation
 
-The reference was the pinned RPL and Holosoma checkout. The target was the local MJLab checkout through the UV environment. CUDA runs used the RTX 4090 Laptop GPU. The terrain profile was the approved **Simplified** implementation. [Pinned revisions and terrain decision](../MIGRATION_PLAN.md#phase-2--terrains-task-terms-and-observations)
+The reference was the pinned RPL and Holosoma checkout. The target was the local MJLab checkout through the UV environment. CUDA runs used the RTX 4090 Laptop GPU. The terrain profile was the approved **Simplified** implementation. [Pinned revisions](../MIGRATION_PLAN.md#pinned-references) · [Terrain decision](SIMULATOR_BACKEND_DIFFERENCES.md#simplified-terrain-implementation)
 
 | Check | Result |
 | --- | --- |
@@ -12,11 +12,33 @@ The reference was the pinned RPL and Holosoma checkout. The target was the local
 | Hand wrenches and friction | The hand COM Jacobian matched the IsaacGym fixture within 4.4e-6 on CPU and CUDA. The rollout verified the vertical force, its moment about the hand COM, wrench clearing on reset, and both tangential G1 contact coefficients. |
 | Reward equations | CPU and CUDA matched 245 weighted terms across four expert presets and distillation. The integrated runs verified the two body streams and step-duration scaling. Distillation checked terrain-only rays against the platform heights. |
 
-The fixed-input fixtures test the released numerical rules. The short rollouts exercise their integration with MJLab. PPO-MA updates, continuation from checkpoints, training at the released world counts, and policy quality are Phase 3 checks.
+The fixed-input fixtures test the released numerical rules. The short rollouts exercise their integration with MJLab. The expert-mode integration test uses the mixed atlas to exercise every route in one run. The per-family settings are covered by the fixed-input fixtures. Training at the released world counts and policy quality are Phase 3 checks.
+
+## Pre-PPO review
+
+The source invokes its reset curricula on every control step, including steps without a completed episode. Expert penalty and domain-randomization scales therefore update each step. The episode average, per-world command scales, and terrain levels update on resets. The rollout check exercises both cases. [Source step](../../RPL/thirdparty/holosoma/src/holosoma/holosoma/envs/base_task/base_task.py#L475) · [Port curriculum](../src/rpl_mjlab/tasks/loco_manip.py)
+
+PPO-MA replaces the episode-length tensor when it randomizes initial lengths. Rewards now read the live tensor. A full training reset clears previous episode lengths, timeout flags, and rollout extras before priming with a zero-action step. It redraws the hand-force application ratios and axis weights while preserving the force curriculum scale. The rollout check covers buffer replacement, full-reset state, and retention of the force settings during an individual episode reset. [PPO-MA startup](../../RPL/thirdparty/holosoma/src/holosoma/holosoma/agents/ppo/ppo_ma.py#L240) · [Source force initialization](../../RPL/rpl_training/envs/loco_manip_force_manager.py#L95) · [Rollout check](../scripts/check_accad_motion.py)
+
+The expert and distillation rollout regressions passed on CPU and CUDA. The 70 released reference tests passed again.
+
+### PPO-MA adapter contract
+
+| Interface | Required behavior |
+| --- | --- |
+| Startup | Use the zero-action `RplEnv.reset_all()` warm-up and preserve the released initial-episode randomization. |
+| Actions | Pass 29 values in released order, 15 legs and waist followed by 14 arms. |
+| Expert actor observations | Both bodies receive the 575-value `actor_state_obs`. The lower body also consumes the 160-value `perception_obs`. |
+| Expert critic observations | Both bodies receive the 620-value `critic_state_obs`. The lower body also consumes the 160-value `perception_obs_wo_noise`. |
+| Episode ends | Combine terminated and truncated flags for episode boundaries. Bootstrap the source timeout mask using the matching rows in `extras["final_observations"]`. |
+| Rewards | Use `extras["rewards_ma"]` for the lower and upper body. The returned rewards already include the 20 ms control period. |
+| Checkpoints | Port the released episode tracker and penalty state, including suppression of the next tracker update after restore. Verify curriculum synchronization across ranks. |
+
+[Released input groups](../../RPL/rpl_training/config_values/algo.py) · [Released checkpoint behavior](../../RPL/thirdparty/holosoma/src/holosoma/holosoma/envs/locomotion/locomotion_manager.py#L319) · [MJLab task environment](../src/rpl_mjlab/tasks/environment.py)
 
 ## Reproduce with saved fixtures
 
-Run from the RPL-mjlab repository. The workspace keeps the captured fixtures under artifacts/reference/phase2/. The Python checks also accept --reference in the pinned IsaacGym/Holosoma environment to regenerate the fixture named on the command line. The hand Jacobian capture uses the exported expert preset in artifacts/reference/.
+Run from `RPL-mjlab`. The workspace keeps the captured fixtures under `artifacts/reference/phase2/`. The checks accept `--reference` in the pinned IsaacGym and Holosoma environment to regenerate the named fixture. The hand Jacobian capture uses the exported expert preset in `artifacts/reference/`. [Reference environment and baseline capture](BASELINE_VALIDATION.md#regenerate-reference-fixtures)
 
 ~~~bash
 fixture_dir=artifacts/reference/phase2

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -77,6 +78,7 @@ def _marker_observation(env):
 
 
 def _order_reward(env):
+    assert env.rpl_reward_state.episode_length_buf is env.episode_length_buf
     command = env.command_manager.get_term("upper_body_ref_pose")
     ids = command.env_ids
     time = (env.episode_length_buf.float() + 1) * env.step_dt + command.motion.start
@@ -159,6 +161,8 @@ def check_rollout(device, *, distill=False):
         env.sim.forward()
 
         hand_forces = env.hand_forces
+        ratios = hand_forces.ratio.clone()
+        axis_scale = hand_forces.axis_scale.clone()
         hand_forces.zero[..., 2] = False
         hand_forces.phase.zero_()
         hand_forces.apply(refresh_kinematics=False)
@@ -174,7 +178,10 @@ def check_rollout(device, *, distill=False):
         pose[0, 0] = terrain.env_origins[0, 0] + 3.0
         robot.write_root_link_pose_to_sim(pose, env_ids=ids)
         terminal_pos, _ = motions.motions.sample(ids, motions.start[ids] + 2 * env.step_dt)
-        obs, reward, terminated, timeout, extras = env.step(torch.zeros(22, 29, device=device))
+        # Holosoma PPO replaces this buffer when randomizing initial episode lengths.
+        env.episode_length_buf = env.episode_length_buf.clone()
+        action = torch.zeros(22, 29, device=device)
+        obs, reward, terminated, timeout, extras = env.step(action)
         assert not terminated.any()
         torch.testing.assert_close(timeout.nonzero(as_tuple=True)[0], ids)
         terms = env.reward_manager.term_rewards
@@ -194,6 +201,8 @@ def check_rollout(device, *, distill=False):
         torch.testing.assert_close(actor[:, -1, -14:], command.command)
         torch.testing.assert_close(actor[:, -2], previous_frame)
         assert not hand_forces.force_b[0].any()
+        torch.testing.assert_close(hand_forces.ratio, ratios)
+        torch.testing.assert_close(hand_forces.axis_scale, axis_scale)
         assert not robot.data.body_external_wrench[0, hand_forces.hand_ids].any()
         wrench = robot.data.body_external_wrench[1:, hand_forces.hand_ids]
         torch.testing.assert_close(wrench[:, :, :3], hand_forces.force[1:])
@@ -216,13 +225,47 @@ def check_rollout(device, *, distill=False):
         reset_pos, reset_vel = motions.motions.sample(ids, reset_time)
         torch.testing.assert_close(robot.data.joint_pos[0, command.joint_ids], reset_pos[0] * expected_scale)
         torch.testing.assert_close(robot.data.joint_vel[0, command.joint_ids], reset_vel[0] * expected_scale)
+
+        motions.start.fill_(1.0)
+        average = env.rpl_average_episode_length.clone()
+        height = locomotion.height_scale.clone()
+        if not distill:
+            penalty = env.rpl_reward_penalty_scale
+            domain_rand = env.rpl_domain_rand_scale
+        _, _, terminated, timeout, _ = env.step(action)
+        assert not (terminated | timeout).any()
+        torch.testing.assert_close(env.rpl_average_episode_length, average)
+        torch.testing.assert_close(locomotion.height_scale, height)
+        if not distill:
+            assert math.isclose(env.rpl_reward_penalty_scale, penalty * (1 - 1e-5))
+            assert math.isclose(env.rpl_domain_rand_scale, domain_rand * (1 - 1e-5))
+
+        # Restarting the trainer must use zero episode lengths and discard old
+        # timeout and terminal-observation state before the warm-up step.
+        env.episode_length_buf.fill_(300)
+        env.termination_manager.time_outs.fill_(True)
+        env.extras["old_rollout_probe"] = True
+        previous_level = terrain.terrain_levels.clone()
+        pose = robot.data.root_link_pose_w[:1].clone()
+        pose[0, 0] = terrain.env_origins[0, 0] + 3.0
+        robot.write_root_link_pose_to_sim(pose, env_ids=ids)
         warmup = env.reset_all()
         assert env.common_step_counter == 1
         assert (env.episode_length_buf <= 1).all()
+        assert "old_rollout_probe" not in env.extras
+        assert not torch.equal(hand_forces.ratio, ratios)
+        assert not torch.equal(hand_forces.axis_scale, axis_scale)
+        running = env.episode_length_buf == 1
+        assert running.any()
+        height_step = 0.025 if distill else 0.02
+        torch.testing.assert_close(
+            locomotion.height_scale[running], (height[running] - height_step).clamp_min(0.0)
+        )
+        assert (terrain.terrain_levels[running] <= previous_level[running]).all()
         assert torch.isfinite(warmup["actor_state_obs"]).all()
     finally:
         env.close()
-    print(f"{device}: ACCAD interpolation, spawn, and terminal/reset order passed")
+    print(f"{device}: ACCAD interpolation, spawn, rollout resets, and curriculum cadence passed")
 
 
 if __name__ == "__main__":
