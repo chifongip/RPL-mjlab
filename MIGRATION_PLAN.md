@@ -52,6 +52,29 @@ With the reference `hsgym` environment active, run `python -B RPL-mjlab/scripts/
 
 **Exit criteria.** Pass joint-order and frame-convention fixtures, one-step PD and delay comparisons, independent partial resets, and a fixed-action flat-ground rollout with finite states. Compare joint error, root motion, and contact timing with the IsaacGym traces before moving to rough terrain.
 
+**Phase 1 verified.** The flat-ground control task loads through the local MJLab task registry. It uses the released URDF, retains the model's 29 joints and 32 bodies in IsaacGym order, and combines the fixed links into their parent inertias where IsaacGym collapses them. The reference and target body masses agreed within a relative tolerance of 1e-6. The port uses direct torque motors with the released armature and effort limits. The controller clips commands, delays only the arms by zero or one 20 ms control step, and recomputes the standing-offset PD torque every 5 ms. The fixtures passed on CPU and CUDA for clipping, delayed actions, keyed delay draws, partial resets, and per-substep motor inputs. They also checked pose conventions, tilt and low-height thresholds, and the 500-step timeout separately from falls. [G1 model](src/rpl_mjlab/g1.py) · [Controller](src/rpl_mjlab/joint_control.py) · [Verification script](scripts/check_g1_control.py)
+
+The 32-step rollout stayed finite on both devices. Both feet registered contact on step 3 in both simulators. Joint-angle RMS differences were 0.00375 rad on CPU and 0.00475 rad on CUDA. Maximum root-position differences were 8.8 mm and 12.4 mm, respectively. The backend log records solver and contact settings, measured ground-force differences, and the decision to keep native MuJoCo Warp integration with the released speed thresholds for the later reward terms. [CPU trace](artifacts/reference/g1_flat_mjlab_cpu.json) · [CUDA trace](artifacts/reference/g1_flat_mjlab_cuda.json) · [Simulator backend differences](docs/SIMULATOR_BACKEND_DIFFERENCES.md)
+
+Run these commands from RPL-Migration after the Phase 0 UV sync. The wrapper adds the pinned Holosoma source to the import path so the port can reuse its keyed randomization sampler. The flat task exercises the controller at the nominal standing reset and provides joint positions for inspection. Phase 2 adds RPL commands, motion-end handling, full reset randomization, observations, and rewards.
+
+~~~bash
+RPL-mjlab/mjlab-env.sh install
+RPL-mjlab/mjlab-env.sh run list-envs --keyword RPL
+
+# Run the next two commands with the reference hsgym environment active.
+python -B RPL-mjlab/scripts/capture_reference.py
+PYTHONPATH="$PWD/RPL:$PWD/RPL/thirdparty/holosoma/src/holosoma${PYTHONPATH:+:$PYTHONPATH}" \
+  python -B RPL-mjlab/scripts/check_g1_control.py isaacgym --device cpu \
+    --output RPL-mjlab/artifacts/reference/g1_flat_isaacgym_cpu.json
+
+RPL-mjlab/mjlab-env.sh run python -B scripts/check_g1_control.py mjlab --device cpu \
+  --output artifacts/reference/g1_flat_mjlab_cpu.json \
+  --compare artifacts/reference/g1_flat_isaacgym_cpu.json
+~~~
+
+Repeat the trace commands with `--device cuda:0` and `_cuda.json` filenames on the GPU host. The installed `list-envs` command returns the number of matches as its exit status in the pinned version. [MJLab CLI source](../mjlab/src/mjlab/scripts/list_envs.py)
+
 ## Phase 2 — Terrains, task terms, and observations
 
 - Reuse or port the reference terrain generation and raw heightfield lookup. Preserve tile geometry, spacing, spawn offsets, terrain IDs, and difficulty progression. Use the same generated terrain for collision, privileged terrain heights, and camera visibility. Compare the raw-height lookup at stair edges and stone gaps, where height and ray intersections can diverge. [RPL terrain presets](../RPL/rpl_training/config_values/terrain.py) · [Terrain parity tests](../RPL/rpl_training/tests/test_terrain_falcon_parity.py)

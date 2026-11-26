@@ -1,0 +1,16 @@
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[project]
+name = "rpl-mjlab"
+version = "0.1.0"
+description = "RPL training tasks for the local MJLab checkout"
+requires-python = ">=3.11,<3.15"
+dependencies = ["mjlab==1.6.0"]
+
+[project.entry-points."mjlab.tasks"]
+rpl = "rpl_mjlab.tasks"
+
+[tool.uv.sources]
+mjlab = { path = "../mjlab", editable = true }

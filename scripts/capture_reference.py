@@ -163,9 +163,52 @@ def main() -> None:
             },
         },
     )
+    expert = EXPERIMENTS["g1_29dof_rpl_expert_stones"]
+    joint_control = capture_joint_control(expert)
+    write_json(output / "joint_control.json", joint_control)
+    delay = expert.randomization.setup_terms["setup_action_delay_buffers"].params
     write_json(
-        output / "joint_control.json",
-        capture_joint_control(EXPERIMENTS["g1_29dof_rpl_expert_stones"]),
+        output / "g1_model.json",
+        {
+            "rpl_revision": revision(rpl),
+            "holosoma_revision": revision(holosoma),
+            "urdf_file": robot.asset.urdf_file,
+            "urdf_sha256": sha256(assets / robot.asset.urdf_file),
+            "body_names": robot.body_names,
+            "root_position": robot.init_state.pos,
+            "root_orientation_xyzw": robot.init_state.rot,
+            "root_linear_velocity": robot.init_state.lin_vel,
+            "root_angular_velocity": robot.init_state.ang_vel,
+            "joint_armature": robot.dof_armature_list,
+            "joint_velocity_limits": robot.dof_vel_limit_list,
+            "joint_position_soft_limit_factor": robot.soft_dof_pos_limit,
+            "action_clip": robot.control.action_clip_value,
+            "delay_range": delay["ctrl_delay_step_range"],
+            "episode_length_s": expert.robot.motion.standardize_motion_length_value,
+            "gravity_tilt_threshold_xy": [
+                expert.termination.terms["gravity"].params[f"threshold_{axis}"]
+                for axis in ("x", "y")
+            ],
+            "min_root_height_m": expert.termination.terms["low_height"].params[
+                "min_height"
+            ],
+            **{
+                key: joint_control[key]
+                for key in (
+                    "joint_names",
+                    "lower_body_joint_names",
+                    "upper_body_joint_names",
+                    "physics_dt_s",
+                    "control_decimation",
+                    "delayed_joint_names",
+                    "kp",
+                    "kd",
+                    "action_scale",
+                    "standing_joint_position_rad",
+                    "effort_limits_nm",
+                )
+            },
+        },
     )
     print(
         f"Saved reference configs, asset hashes, and joint control outputs to {output}"
