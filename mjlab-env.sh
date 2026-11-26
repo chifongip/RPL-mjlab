@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+port_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+mjlab_dir="$port_dir/../mjlab"
+
+usage() {
+    cat <<'EOF'
+Usage:
+  mjlab-env.sh sync {cu130|cu126|cpu} [uv sync options]
+  mjlab-env.sh run <command> [args...]
+
+The sibling mjlab checkout supplies the project and lockfile. The virtual
+environment lives in RPL-mjlab/.venv. Set UV_CACHE_DIR to reuse another cache.
+EOF
+}
+
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    sync|run) action=$1; shift ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+if [[ ! -f "$mjlab_dir/pyproject.toml" || ! -f "$mjlab_dir/uv.lock" ]]; then
+    printf 'The local MJLab project and uv.lock are required at %s\n' "$mjlab_dir" >&2
+    exit 1
+fi
+
+export UV_PROJECT_ENVIRONMENT="$port_dir/.venv"
+export UV_CACHE_DIR="${UV_CACHE_DIR:-$port_dir/.uv-cache}"
+cd -- "$port_dir"
+
+if [[ "$action" == sync ]]; then
+    case "${1:-}" in
+        cu130|cu126|cpu) profile=$1; shift ;;
+        *) usage >&2; exit 2 ;;
+    esac
+    exec uv sync --project "$mjlab_dir" --locked --no-dev --extra "$profile" "$@"
+fi
+
+if [[ $# -eq 0 ]]; then
+    usage >&2
+    exit 2
+fi
+exec uv run --project "$mjlab_dir" --no-sync -- "$@"
