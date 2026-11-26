@@ -15,6 +15,7 @@ from rpl_mjlab.tasks.observation_history import HistoryCfg, ObservationHistory
 
 @dataclass(kw_only=True)
 class RplEnvCfg(ManagerBasedRlEnvCfg):
+    randomization_seed: int | None = None
     observation_history: dict[str, HistoryCfg] = field(default_factory=dict)
     hand_force_z_min: float | None = None
     reward_groups: dict[str, list[str]] = field(default_factory=dict)

@@ -55,7 +55,9 @@ class RplJointControl(ActionTerm):
         self._env_ids_cpu = torch.arange(self.num_envs, device="cpu")
         self._env_ids_device = self._env_ids_cpu.to(self.device)
         self._episode_count = torch.zeros_like(self._env_ids_cpu)
-        self._seed = env.cfg.seed if env.cfg.seed is not None else torch.initial_seed()
+        self._seed = getattr(env.cfg, "randomization_seed", None)
+        if self._seed is None:
+            self._seed = env.cfg.seed if env.cfg.seed is not None else torch.initial_seed()
         self.delay_scale = 1.0
         if cfg.randomize_delay:
             self._draw_delay(

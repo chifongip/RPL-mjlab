@@ -9,6 +9,8 @@ from mjlab.utils.lab_api.math import quat_apply, yaw_quat
 
 from rpl_mjlab.terrains.simplified import HORIZONTAL_SCALE, VERTICAL_SCALE
 
+SCAN_SHAPE = (16, 10)
+
 
 def _rasterize_ramp(grid, origin, vertices):
     # The four top vertices of each native wedge are counterclockwise.
@@ -75,8 +77,8 @@ class RplHeightfield:
         device = samples.device
         self.origin = torch.tensor(origin_xy, device=device, dtype=torch.float32)
         self.scan_points = _grid(
-            torch.linspace(-8, 8, 16, device=device) * 0.1,
-            torch.linspace(-5, 5, 10, device=device) * 0.1,
+            torch.linspace(-8, 8, SCAN_SHAPE[0], device=device) * 0.1,
+            torch.linspace(-5, 5, SCAN_SHAPE[1], device=device) * 0.1,
         )
         self.base_points = _grid(
             torch.tensor([-0.05, 0.0, 0.05], device=device),

@@ -63,10 +63,15 @@ def _command_scale_curriculum(env, env_ids, distill):
 def _episode_length_curriculum(env, env_ids, distill):
     average = getattr(env, "rpl_average_episode_length", 0.0)
     if env_ids.numel() > 0:
-        horizon = max(1, int(10000 * env.num_envs / 4096))
-        weight = min(len(env_ids) / horizon, 1.0)
-        average = average * (1.0 - weight) + env.episode_length_buf[env_ids].float().mean() * weight
-        env.rpl_average_episode_length = average
+        if getattr(env, "rpl_suppress_episode_update", False):
+            env.rpl_suppress_episode_update = False
+        else:
+            # Holosoma constructs the tracker from its empty term params.
+            # The preset's manager-level value does not reach the tracker.
+            horizon = max(1, int(1000 * env.num_envs / 4096))
+            weight = min(len(env_ids) / horizon, 1.0)
+            average = average * (1.0 - weight) + env.episode_length_buf[env_ids].float().mean() * weight
+            env.rpl_average_episode_length = average
     if not distill:
         rng_scale = getattr(env, "rpl_domain_rand_scale", 0.1)
         # The average only changes on resets. The two scales update even
@@ -75,8 +80,11 @@ def _episode_length_curriculum(env, env_ids, distill):
         scale = 1.0 - 1e-5 if avg_steps < 40 else 1.0 + 1e-5 if avg_steps > 210 else 1.0
         env.rpl_domain_rand_scale = min(rng_scale * scale, 1.0)
         env.action_manager.get_term("joint_control").delay_scale = env.rpl_domain_rand_scale
-        penalty_scale = getattr(env, "rpl_reward_penalty_scale", 0.1)
-        env.rpl_reward_penalty_scale = min(penalty_scale * scale, 1.0)
+        # The released curriculum owns its internal scale. Checkpoint loads and
+        # rank synchronization only write the scale published on the environment.
+        penalty_scale = getattr(env, "rpl_penalty_curriculum_scale", 0.1)
+        env.rpl_penalty_curriculum_scale = min(penalty_scale * scale, 1.0)
+        env.rpl_reward_penalty_scale = env.rpl_penalty_curriculum_scale
         for name, weight in env.cfg.penalty_reward_weights.items():
             env.reward_manager.get_term_cfg(name).weight = weight * env.rpl_reward_penalty_scale
     return average

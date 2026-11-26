@@ -1,6 +1,6 @@
 # RPL-MJLab
 
-This repository ports the released Unitree G1 RPL training workflow from IsaacGym to local MJLab. Phases 0–2 are complete. The port has a UV environment, bundled release assets, and a validated RPL environment with the **Simplified** terrain profile. Phase 3 adds PPO-MA training and checkpoint parity. [Progress and remaining stages](MIGRATION_PLAN.md)
+This repository ports the released Unitree G1 RPL training workflow from IsaacGym to local MJLab. Phases 0–3 are complete. The port trains PPO-MA experts for stones, stairs, and slopes with bundled assets and the **Simplified** terrain implementation. [Progress and remaining stages](MIGRATION_PLAN.md)
 
 ## Local setup
 
@@ -16,13 +16,25 @@ Run from `RPL-mjlab`.
 
 The wrapper also supports `sync cu126` and `sync cpu`. Use `--device cpu` for the CPU test. Run `./mjlab-env.sh run list-envs --keyword RPL` to list the registered control-validation tasks. Full RPL task rollouts use `RplEnv` with `make_loco_manip_cfg`. [Control tasks](src/rpl_mjlab/tasks/simplified_control.py) · [RPL task factory](src/rpl_mjlab/tasks/loco_manip.py) · [Phase 2 checks](docs/PHASE_2_VALIDATION.md)
 
+## Train a PPO-MA expert
+
+Run a two-iteration CUDA smoke test or start a server job from the same entry point.
+
+```bash
+./mjlab-env.sh run python -m rpl_mjlab.learning.train stones --device cuda --num-envs 8 --iterations 2
+./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 -m rpl_mjlab.learning.train stones --device cuda
+```
+
+Choose `stones`, `stairs`, or `slopes`. The released defaults are 16,384 total worlds for stones and stairs and 4,096 for slopes, with 24 steps per rollout and 50,000 iterations. `--num-envs` sets the total across ranks and `--iterations` sets the number of updates for this invocation. Pass `--resume path/to/model_00001.pt` to restore the actors, critics, optimizers, and curriculum fields. The entry point writes a resolved configuration, TensorBoard events, checkpoints, and ONNX policies under `logs/ppo_ma/` by default. [Smoke results and exact resume behavior](docs/PHASE_3_VALIDATION.md)
+
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
-| [Migration plan](MIGRATION_PLAN.md) | Completed stages, pinned revisions, and acceptance criteria for Phases 3–5. |
+| [Migration plan](MIGRATION_PLAN.md) | Completed stages, pinned revisions, and acceptance criteria for Phases 4–5. |
 | [Baseline validation](docs/BASELINE_VALIDATION.md) | UV smoke runs, IsaacGym references, and G1 model and controller checks. |
 | [Phase 2 validation](docs/PHASE_2_VALIDATION.md) | Task parity results, reproducible checks, and the PPO-MA adapter contract. |
+| [Phase 3 validation](docs/PHASE_3_VALIDATION.md) | PPO-MA parity, training smoke tests, checkpoints, and ONNX. |
 | [Simulator differences](docs/SIMULATOR_BACKEND_DIFFERENCES.md) | Active terrain, velocity limits, contact, friction, and force mapping. |
 | [Paper and source differences](docs/PAPER_SOURCE_DIFFERENCES.md) | Released behaviors that govern the port. |
 | [Archived rough-terrain experiments](docs/ROUGH_TERRAIN_EXPERIMENTS.md) | Earlier collider prototypes and capacity measurements. |
@@ -35,5 +47,6 @@ The wrapper also supports `sync cu126` and `sync cpu`. Use `--device cpu` for th
 | [`src/rpl_mjlab/robots/g1`](src/rpl_mjlab/robots/g1) | G1 model construction and released joint control. |
 | [`src/rpl_mjlab/tasks`](src/rpl_mjlab/tasks) | Task configuration, environment lifecycle, observations, commands, and rewards. |
 | [`src/rpl_mjlab/terrains`](src/rpl_mjlab/terrains) | Simplified terrain geometry, height sampling, and terrain rays. |
-| [`src/rpl_mjlab/_vendor`](src/rpl_mjlab/_vendor) | Pinned sampling and reward code with provenance and licenses. |
+| [`src/rpl_mjlab/learning`](src/rpl_mjlab/learning) | Expert presets, PPO-MA trainer, task adapter, and artifacts. |
+| [`src/rpl_mjlab/_vendor`](src/rpl_mjlab/_vendor) | Pinned sampling, rewards, and PPO components with provenance and licenses. |
 | [`scripts`](scripts) and [`tests/fixtures`](tests/fixtures) | CPU and GPU checks and the checked-in joint-control fixture. |

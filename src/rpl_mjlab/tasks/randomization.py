@@ -36,7 +36,9 @@ _MASS_BODIES = (
 
 
 def _sampler(env, term, stage):
-    seed = env.cfg.seed if env.cfg.seed is not None else torch.initial_seed()
+    seed = env.cfg.randomization_seed
+    if seed is None:
+        seed = env.cfg.seed if env.cfg.seed is not None else torch.initial_seed()
     counts = torch.zeros(env.num_envs, dtype=torch.long)
     return TermSampler.bind(seed, term, stage, counts)
 

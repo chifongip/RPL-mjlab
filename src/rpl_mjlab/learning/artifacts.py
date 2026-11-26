@@ -1,0 +1,62 @@
+"""Save source-compatible PPO-MA weights and the two-input expert policy."""
+
+import json
+from pathlib import Path
+
+import onnx
+import torch
+from torch import nn
+
+from rpl_mjlab.assets import ASSET_ROOT
+from rpl_mjlab.learning.presets import EXPERTS
+from rpl_mjlab.robots.g1.config import G1, JOINT_NAMES
+
+
+class DecoupledActorOnnx(nn.Module):
+    def __init__(self, actors, keys):
+        super().__init__()
+        self.keys = keys
+        self.actor_modules = nn.ModuleDict({key: actors[key] for key in keys})
+
+    def forward(self, *actor_obs_list):
+        return torch.cat([
+            self.actor_modules[key].act_inference({"actor_obs": obs})
+            for key, obs in zip(self.keys, actor_obs_list, strict=True)
+        ], dim=1)
+
+
+def save_checkpoint(state: dict, path: Path) -> None:
+    temporary = path.with_suffix(".pt.tmp")
+    torch.save(state, temporary)
+    temporary.replace(path)
+
+
+def export_expert(path: Path, actors, keys, obs_dims, device, checkpoint_metadata) -> None:
+    profile = checkpoint_metadata["experiment_config"]["profile"]
+    urdf = ASSET_ROOT / "robots" / G1["urdf_file"]
+    metadata = {
+        "dof_names": JOINT_NAMES,
+        "kp": G1["kp"],
+        "kd": G1["kd"],
+        "command_ranges": EXPERTS[profile]["command_ranges"],
+        "robot_urdf": urdf.read_text(),
+        "robot_urdf_path": str(urdf.relative_to(ASSET_ROOT)),
+        "policy": "ppo_ma",
+        "body_keys": list(keys),
+        **checkpoint_metadata,
+    }
+    temporary = path.with_suffix(".onnx.tmp")
+    torch.onnx.export(
+        DecoupledActorOnnx(actors, keys),
+        tuple(torch.zeros(1, obs_dims[key], device=device) for key in keys),
+        temporary,
+        input_names=[f"actor_obs_{key}" for key in keys],
+        output_names=["action"],
+        opset_version=13,
+        dynamo=False,
+    )
+    model = onnx.load(temporary)
+    onnx.helper.set_model_props(model, {key: json.dumps(value) for key, value in metadata.items()})
+    onnx.checker.check_model(model)
+    onnx.save(model, temporary)
+    temporary.replace(path)

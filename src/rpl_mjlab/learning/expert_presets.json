@@ -1,0 +1,432 @@
+{
+  "algo": {
+    "module_dict": {
+      "actor_lower_body": {
+        "type": "CNNEncoder",
+        "input_dim": [
+          "actor_state_obs",
+          "perception_obs"
+        ],
+        "output_dim": [
+          "robot_action_dim"
+        ],
+        "layer_config": {
+          "hidden_dims": [
+            512,
+            256,
+            256,
+            128
+          ],
+          "activation": "ELU",
+          "dropout_prob": 0.0,
+          "use_layer_norm": false,
+          "encoder_activation": "ReLU",
+          "encoder_output_dim": null,
+          "encoder_hidden_dims": null,
+          "encoder_input_name": "perception_obs",
+          "input_channels": 1,
+          "input_height": 16,
+          "input_width": 10,
+          "hidden_channels": [
+            16,
+            16
+          ],
+          "kernel_size": 4,
+          "stride": 2,
+          "padding": 1,
+          "module_input_name": [
+            "actor_state_obs"
+          ],
+          "embed_dim": 64,
+          "num_heads": 4,
+          "num_blocks": 1,
+          "attention_type": "cross",
+          "use_ffn": true,
+          "ffn_hidden_dim": null,
+          "use_pos_encoding": true,
+          "use_final_ln": false,
+          "aggregation_method": "last",
+          "num_cameras": 1,
+          "use_vision_mask": false,
+          "vision_mask_input_name": "",
+          "vision_mask_k": 4.0,
+          "vision_mask_v_th": 0.2,
+          "vision_mask_hard_cutoff": 0.0,
+          "vision_tokens": "spatial",
+          "independent_camera_init": false,
+          "terrain_proportions": [],
+          "terrain_types": []
+        }
+      },
+      "critic_lower_body": {
+        "type": "CNNEncoder",
+        "input_dim": [
+          "critic_state_obs",
+          "perception_obs_wo_noise"
+        ],
+        "output_dim": [
+          1
+        ],
+        "layer_config": {
+          "hidden_dims": [
+            512,
+            256,
+            256,
+            128
+          ],
+          "activation": "ELU",
+          "dropout_prob": 0.0,
+          "use_layer_norm": false,
+          "encoder_activation": "ReLU",
+          "encoder_output_dim": null,
+          "encoder_hidden_dims": null,
+          "encoder_input_name": "perception_obs_wo_noise",
+          "input_channels": 1,
+          "input_height": 16,
+          "input_width": 10,
+          "hidden_channels": [
+            16,
+            16
+          ],
+          "kernel_size": 4,
+          "stride": 2,
+          "padding": 1,
+          "module_input_name": [
+            "critic_state_obs"
+          ],
+          "embed_dim": 64,
+          "num_heads": 4,
+          "num_blocks": 1,
+          "attention_type": "cross",
+          "use_ffn": true,
+          "ffn_hidden_dim": null,
+          "use_pos_encoding": true,
+          "use_final_ln": false,
+          "aggregation_method": "last",
+          "num_cameras": 1,
+          "use_vision_mask": false,
+          "vision_mask_input_name": "",
+          "vision_mask_k": 4.0,
+          "vision_mask_v_th": 0.2,
+          "vision_mask_hard_cutoff": 0.0,
+          "vision_tokens": "spatial",
+          "independent_camera_init": false,
+          "terrain_proportions": [],
+          "terrain_types": []
+        }
+      },
+      "actor_upper_body": {
+        "type": "MLP",
+        "input_dim": [
+          "actor_state_obs"
+        ],
+        "output_dim": [
+          "robot_action_dim"
+        ],
+        "layer_config": {
+          "hidden_dims": [
+            512,
+            256,
+            256,
+            128
+          ],
+          "activation": "ELU",
+          "dropout_prob": 0.0,
+          "use_layer_norm": false,
+          "encoder_activation": "ELU",
+          "encoder_output_dim": null,
+          "encoder_hidden_dims": null,
+          "encoder_input_name": "",
+          "input_channels": 1,
+          "input_height": 1,
+          "input_width": 1,
+          "hidden_channels": null,
+          "kernel_size": 3,
+          "stride": 1,
+          "padding": "same",
+          "module_input_name": [],
+          "embed_dim": 64,
+          "num_heads": 4,
+          "num_blocks": 1,
+          "attention_type": "cross",
+          "use_ffn": true,
+          "ffn_hidden_dim": null,
+          "use_pos_encoding": true,
+          "use_final_ln": false,
+          "aggregation_method": "last",
+          "num_cameras": 1,
+          "use_vision_mask": false,
+          "vision_mask_input_name": "",
+          "vision_mask_k": 4.0,
+          "vision_mask_v_th": 0.2,
+          "vision_mask_hard_cutoff": 0.0,
+          "vision_tokens": "spatial",
+          "independent_camera_init": false,
+          "terrain_proportions": [],
+          "terrain_types": []
+        }
+      },
+      "critic_upper_body": {
+        "type": "MLP",
+        "input_dim": [
+          "critic_state_obs"
+        ],
+        "output_dim": [
+          1
+        ],
+        "layer_config": {
+          "hidden_dims": [
+            512,
+            256,
+            256,
+            128
+          ],
+          "activation": "ELU",
+          "dropout_prob": 0.0,
+          "use_layer_norm": false,
+          "encoder_activation": "ELU",
+          "encoder_output_dim": null,
+          "encoder_hidden_dims": null,
+          "encoder_input_name": "",
+          "input_channels": 1,
+          "input_height": 1,
+          "input_width": 1,
+          "hidden_channels": null,
+          "kernel_size": 3,
+          "stride": 1,
+          "padding": "same",
+          "module_input_name": [],
+          "embed_dim": 64,
+          "num_heads": 4,
+          "num_blocks": 1,
+          "attention_type": "cross",
+          "use_ffn": true,
+          "ffn_hidden_dim": null,
+          "use_pos_encoding": true,
+          "use_final_ln": false,
+          "aggregation_method": "last",
+          "num_cameras": 1,
+          "use_vision_mask": false,
+          "vision_mask_input_name": "",
+          "vision_mask_k": 4.0,
+          "vision_mask_v_th": 0.2,
+          "vision_mask_hard_cutoff": 0.0,
+          "vision_tokens": "spatial",
+          "independent_camera_init": false,
+          "terrain_proportions": [],
+          "terrain_types": []
+        }
+      }
+    },
+    "body_keys": [
+      "lower_body",
+      "upper_body"
+    ],
+    "init_noise_std_lower_body": 0.8,
+    "init_noise_std_upper_body": 0.6,
+    "num_learning_epochs": 5,
+    "num_mini_batches": 4,
+    "clip_param": 0.2,
+    "gamma": 0.99,
+    "lam": 0.95,
+    "value_loss_coef": 1.0,
+    "entropy_coef": 0.01,
+    "actor_learning_rate": 1e-05,
+    "actor_optimizer": {
+      "_target_": "torch.optim.AdamW",
+      "weight_decay": 0.01
+    },
+    "critic_learning_rate": 1e-05,
+    "critic_optimizer": {
+      "_target_": "torch.optim.AdamW",
+      "weight_decay": 0.01
+    },
+    "max_grad_norm": 1.0,
+    "schedule": "adaptive",
+    "desired_kl": 0.01,
+    "use_symmetry": true,
+    "symmetry_actor_coef": 1.0,
+    "symmetry_critic_coef": 0.0,
+    "num_steps_per_env": 24,
+    "save_interval": 100,
+    "load_optimizer": true,
+    "num_learning_iterations": 50000,
+    "init_at_random_ep_len": true,
+    "eval_callbacks": null,
+    "max_actor_learning_rate": null,
+    "min_actor_learning_rate": null,
+    "max_critic_learning_rate": null,
+    "min_critic_learning_rate": null,
+    "log_raw_episode": false
+  },
+  "robot": {
+    "symmetry_joint_names": {
+      "left_hip_pitch_joint": "right_hip_pitch_joint",
+      "left_hip_roll_joint": "right_hip_roll_joint",
+      "left_hip_yaw_joint": "right_hip_yaw_joint",
+      "left_knee_joint": "right_knee_joint",
+      "left_ankle_pitch_joint": "right_ankle_pitch_joint",
+      "left_ankle_roll_joint": "right_ankle_roll_joint",
+      "right_hip_pitch_joint": "left_hip_pitch_joint",
+      "right_hip_roll_joint": "left_hip_roll_joint",
+      "right_hip_yaw_joint": "left_hip_yaw_joint",
+      "right_knee_joint": "left_knee_joint",
+      "right_ankle_pitch_joint": "left_ankle_pitch_joint",
+      "right_ankle_roll_joint": "left_ankle_roll_joint",
+      "left_shoulder_pitch_joint": "right_shoulder_pitch_joint",
+      "left_shoulder_roll_joint": "right_shoulder_roll_joint",
+      "left_shoulder_yaw_joint": "right_shoulder_yaw_joint",
+      "left_elbow_joint": "right_elbow_joint",
+      "left_wrist_roll_joint": "right_wrist_roll_joint",
+      "left_wrist_pitch_joint": "right_wrist_pitch_joint",
+      "left_wrist_yaw_joint": "right_wrist_yaw_joint",
+      "right_shoulder_pitch_joint": "left_shoulder_pitch_joint",
+      "right_shoulder_roll_joint": "left_shoulder_roll_joint",
+      "right_shoulder_yaw_joint": "left_shoulder_yaw_joint",
+      "right_elbow_joint": "left_elbow_joint",
+      "right_wrist_roll_joint": "left_wrist_roll_joint",
+      "right_wrist_pitch_joint": "left_wrist_pitch_joint",
+      "right_wrist_yaw_joint": "left_wrist_yaw_joint",
+      "waist_yaw_joint": "waist_yaw_joint",
+      "waist_roll_joint": "waist_roll_joint",
+      "waist_pitch_joint": "waist_pitch_joint"
+    },
+    "flip_sign_joint_names": [
+      "left_hip_roll_joint",
+      "left_hip_yaw_joint",
+      "right_hip_roll_joint",
+      "right_hip_yaw_joint",
+      "left_ankle_roll_joint",
+      "right_ankle_roll_joint",
+      "waist_roll_joint",
+      "waist_yaw_joint",
+      "left_shoulder_roll_joint",
+      "left_shoulder_yaw_joint",
+      "right_shoulder_roll_joint",
+      "right_shoulder_yaw_joint",
+      "left_wrist_roll_joint",
+      "left_wrist_yaw_joint",
+      "right_wrist_roll_joint",
+      "right_wrist_yaw_joint"
+    ]
+  },
+  "training": {
+    "stones": {
+      "name": "g1_29dof_rpl_expert_stones",
+      "num_envs": 16384,
+      "seed": 1,
+      "command_ranges": {
+        "lin_vel_x": [
+          -1.0,
+          1.0
+        ],
+        "lin_vel_y": [
+          -1.0,
+          1.0
+        ],
+        "ang_vel_yaw": [
+          -1.0,
+          1.0
+        ],
+        "heading": [
+          -3.14,
+          3.14
+        ],
+        "base_height": [
+          -0.3,
+          0.0
+        ],
+        "waist_yaw": [
+          -1.0,
+          1.0
+        ],
+        "waist_roll": [
+          -0.0,
+          0.0
+        ],
+        "waist_pitch": [
+          -0.5,
+          1.57
+        ]
+      }
+    },
+    "stairs": {
+      "name": "g1_29dof_rpl_expert_stairs",
+      "num_envs": 16384,
+      "seed": 1,
+      "command_ranges": {
+        "lin_vel_x": [
+          -1.0,
+          1.0
+        ],
+        "lin_vel_y": [
+          -1.0,
+          1.0
+        ],
+        "ang_vel_yaw": [
+          -1.0,
+          1.0
+        ],
+        "heading": [
+          -3.14,
+          3.14
+        ],
+        "base_height": [
+          -0.3,
+          0.0
+        ],
+        "waist_yaw": [
+          -1.0,
+          1.0
+        ],
+        "waist_roll": [
+          -0.0,
+          0.0
+        ],
+        "waist_pitch": [
+          -0.5,
+          1.57
+        ]
+      }
+    },
+    "slopes": {
+      "name": "g1_29dof_rpl_expert_slopes",
+      "num_envs": 4096,
+      "seed": 1,
+      "command_ranges": {
+        "lin_vel_x": [
+          -1.0,
+          1.0
+        ],
+        "lin_vel_y": [
+          -1.0,
+          1.0
+        ],
+        "ang_vel_yaw": [
+          -1.0,
+          1.0
+        ],
+        "heading": [
+          -3.14,
+          3.14
+        ],
+        "base_height": [
+          -0.3,
+          0.0
+        ],
+        "waist_yaw": [
+          -1.0,
+          1.0
+        ],
+        "waist_roll": [
+          -0.0,
+          0.0
+        ],
+        "waist_pitch": [
+          -0.5,
+          1.57
+        ]
+      }
+    }
+  }
+}

@@ -22,6 +22,8 @@ PPO-MA replaces the episode-length tensor when it randomizes initial lengths. Re
 
 The expert and distillation rollout regressions passed on CPU and CUDA. The 70 released reference tests passed again.
 
+Phase 3 verified the effective episode-tracker horizon by instantiating the released curriculum manager. Its term uses a base horizon of 1,000 at 4,096 worlds. [Phase 3 source behavior](PHASE_3_VALIDATION.md#source-behavior)
+
 ### PPO-MA adapter contract
 
 | Interface | Required behavior |
