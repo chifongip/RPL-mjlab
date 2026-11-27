@@ -54,6 +54,7 @@ Run a smoke test with the bundled teachers. The 20 worlds cover all four routes.
 | [Teacher train and play](docs/TEACHER_TRAIN_AND_PLAY.md) | Server training commands and interactive or headless checkpoint playback in MJLab. |
 | [Phase 4 validation](docs/PHASE_4_VALIDATION.md) | Depth and DAgger parity, distillation commands, teacher overrides, and checkpoint resume. |
 | [Phase 5 validation](docs/PHASE_5_VALIDATION.md) | Released models, matched IsaacGym and MJLab rollouts, and standalone MuJoCo results. |
+| [GPU server validation](docs/PHASE_5_SERVER_VALIDATION.md) | Released-size four-GPU smoke tests, checkpoint resume, memory, and throughput. |
 | [Simulator differences](docs/SIMULATOR_BACKEND_DIFFERENCES.md) | Active terrain, velocity limits, contact, friction, and force mapping. |
 | [Paper and source differences](docs/PAPER_SOURCE_DIFFERENCES.md) | Released behaviors that govern the port. |
 | [Archived rough-terrain experiments](docs/ROUGH_TERRAIN_EXPERIMENTS.md) | Earlier collider prototypes and capacity measurements. |

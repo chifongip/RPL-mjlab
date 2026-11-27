@@ -52,9 +52,9 @@ The port cleared its application points to zero on a full reset. It then convert
 
 The live reward audit found that the distillation progress reward contributed 0.100 per control step in MJLab and 0.010 in IsaacGym under the fixed terrain levels. The port's adapter supplied the active levels and omitted the atlas row count, so the pinned equation fell back to a divisor of one. The adapter now supplies the ten-row atlas size. A rerun measured 0.010 in MJLab. The expert and distillation CPU regressions check the respective released global and per-world formulas at nonzero terrain levels through the live reward manager. [Reward adapter](../src/rpl_mjlab/tasks/rewards.py) · [Released equation](../../RPL/rpl_training/terms/reward.py) · [Pre-fix audit](../artifacts/reference/phase5/before-terrain-reward-fix) · [Corrected audit](../artifacts/reference/phase5/mjlab-reward-audit.json)
 
-## Training smoke tests and server work
+## Training smoke tests
 
-The source passed 70 training tests and eight standalone policy and simulation tests. The current port passed the CPU task regressions and 245 fixed-state reward comparisons. It completed one CUDA iteration each of PPO-MA and DAgger-MA through the local UV installation of MJLab. The CUDA smoke runs used 20 worlds each, produced finite updates for both bodies, and saved resolved configurations, checkpoints, and ONNX policies. Production-size memory, throughput, multi-GPU execution, and trained-policy performance remain server checks. [PPO-MA commands](PHASE_3_VALIDATION.md#reproduce) · [DAgger-MA commands](PHASE_4_VALIDATION.md#run)
+The source passed 70 training tests and eight standalone policy and simulation tests. The current port passed the CPU task regressions and 245 fixed-state reward comparisons. It completed one CUDA iteration each of PPO-MA and DAgger-MA through the local UV installation of MJLab. The CUDA smoke runs used 20 worlds each, produced finite updates for both bodies, and saved resolved configurations, checkpoints, and ONNX policies. The server validation covers released-size memory, throughput, and four-rank NCCL. [PPO-MA commands](PHASE_3_VALIDATION.md#reproduce) · [DAgger-MA commands](PHASE_4_VALIDATION.md#run) · [GPU server validation](PHASE_5_SERVER_VALIDATION.md)
 
 ## Reproduce
 

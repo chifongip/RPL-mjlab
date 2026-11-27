@@ -1,0 +1,56 @@
+# Phase 5 · GPU server acceptance
+
+The server smoke tests ran on four NVIDIA RTX 6000 Ada GPUs with 49,140 MiB each and driver 590.48.01. They used RPL-MJLab `f5cb7d3`, local editable MJLab `d872bfd`, MuJoCo and MuJoCo Warp 4.0.1, Warp 1.18.0, PyTorch 2.14.0+cu130, and NCCL 2.30.7. All 303 bundled asset checksums passed. [Pinned versions and released-model acceptance](PHASE_5_VALIDATION.md)
+
+## Results
+
+Two pilots each ran 80 worlds across four CUDA ranks. The production-size smoke tests kept the released total world counts and used four NCCL ranks. The released eight-rank distillation run uses 1,024 worlds per rank. The server smoke test used 2,048 per rank. Each invocation ran one update over a 24-step rollout. The stones and distillation checkpoints each ran one additional update through the resume entry point.
+
+| Smoke run | Total worlds | Worlds per GPU | Transitions/s | Peak GPU memory (GiB) |
+| --- | ---: | ---: | ---: | ---: |
+| PPO-MA stones | 16,384 | 4,096 | 109,130 | 15.27 |
+| PPO-MA stairs | 16,384 | 4,096 | 49,391 | 13.12 |
+| PPO-MA slopes | 4,096 | 1,024 | 47,549 | 5.11 |
+| DAgger-MA distillation | 8,192 | 2,048 | 30,697 | 18.71 |
+| PPO-MA stones resume | 16,384 | 4,096 | 108,351 | 12.40 |
+| DAgger-MA distillation resume | 8,192 | 2,048 | 30,769 | 21.90 |
+
+The verifier checked all four ranks in the NCCL logs, finite metrics, finite checkpoint and optimizer state, and the motor order and gains in each ONNX export. On resume, all applicable actor and critic optimizer counters advanced from 20 to 40, and each network's parameters changed. DAgger reported finite losses for both bodies on all four released terrain routes. Every export matched its PyTorch checkpoint to within 7.1e-8 on the fixed-input check. [Per-GPU measurements and checkpoint checks](../artifacts/reference/phase5-server/verification.json)
+
+The released teachers completed 36 control steps in 40 worlds across the four routes with zero early terminations. The resumed student matched its ONNX export within 1.12e-7 on 80 observations captured during that rollout. Headless playback loaded the two-update stones checkpoint and ran for 50 steps in 20 worlds, recording eight early terminations. Full training and evaluation of the resulting policies remain separate jobs. [Released teacher rollout](../artifacts/reference/phase5-server/release-teacher.json) · [Student export check](../artifacts/reference/phase5-server/student-export-check.json) · [Teacher playback log](../artifacts/reference/phase5-server/teacher-play.log)
+
+The local evidence is under `artifacts/reference/phase5-server/`. It includes the exact driver, checkpoint verifier, logs, 500 ms device-memory samples, resolved configurations, checkpoints, and exports. The table gives the highest sampled memory across the four GPUs, including baseline allocations. Throughput is the trainer's aggregate transitions per second for the collection and learning window in a single update. [Run log](../artifacts/reference/phase5-server/driver.log)
+
+## Reproduce the training smoke tests
+
+Run from the repository root in the installed CUDA UV environment. Select the four available GPUs and use a fresh output directory.
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0,1,2,3
+export OMP_NUM_THREADS=2 NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,ENV
+mkdir -p artifacts/reference
+out=$(mktemp -d artifacts/reference/phase5-server-rerun.XXXXXX)
+
+./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 \
+  -m rpl_mjlab.learning.train stones --device cuda --num-envs 80 --iterations 1 --output "$out/pilot-stones"
+./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 \
+  -m rpl_mjlab.learning.distill --device cuda --num-envs 80 --iterations 1 --output "$out/pilot-distill"
+
+for profile in stones stairs slopes; do
+  worlds=16384
+  [[ "$profile" == slopes ]] && worlds=4096
+  ./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 \
+    -m rpl_mjlab.learning.train "$profile" --device cuda --num-envs "$worlds" --iterations 1 \
+    --output "$out/$profile"
+done
+
+./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 \
+  -m rpl_mjlab.learning.distill --device cuda --num-envs 8192 --iterations 1 --output "$out/distill"
+./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 \
+  -m rpl_mjlab.learning.train stones --device cuda --num-envs 16384 --iterations 1 \
+  --resume "$out/stones/model_00000.pt" --output "$out/stones-resume"
+./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 \
+  -m rpl_mjlab.learning.distill --device cuda --num-envs 8192 --iterations 1 \
+  --resume "$out/distill/model_00000.pt" --output "$out/distill-resume"
+```

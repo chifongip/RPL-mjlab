@@ -29,7 +29,7 @@ The checkpoint stores both actor and optimizer states and the environment episod
 | Teacher lookup | The bundled checkpoint tree and a W&B file override with a mocked download passed. A separate 20-world CUDA update used a newly trained MJLab stones checkpoint alongside the three remaining bundled routes. |
 | Regression | All 15 released depth tests passed in Holosoma. The Phase 3 fixed-batch PPO-MA parity check passed again after restoring the shared module definitions. |
 
-The reference depth fixture compared the same geometry in both implementations. The full MJLab rollout uses the approved Simplified surfaces, whose contacts and rendered terrain differ from the original rough atlas. The CUDA tests used the local RTX 4090 Laptop GPU. Full training, released-size memory and throughput, multi-GPU NCCL, policy quality, and standalone sim2sim remain for the final acceptance stage. [Terrain and simulator differences](SIMULATOR_BACKEND_DIFFERENCES.md) · [Phase 5](../MIGRATION_PLAN.md#phase-5--onnx-and-training-acceptance)
+The reference depth fixture compared the same geometry in both implementations. The full MJLab rollout uses the approved Simplified surfaces, whose contacts and rendered terrain differ from the original rough atlas. The CUDA tests used the local RTX 4090 Laptop GPU. Phase 5 tested the official students in standalone MuJoCo and measured distillation at 8,192 worlds across four NCCL ranks. Full training and evaluation of the resulting student remain separate jobs. [Terrain and simulator differences](SIMULATOR_BACKEND_DIFFERENCES.md) · [Local Phase 5 results](PHASE_5_VALIDATION.md) · [GPU server results](PHASE_5_SERVER_VALIDATION.md)
 
 ## Run
 
