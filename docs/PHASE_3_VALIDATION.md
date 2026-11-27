@@ -38,7 +38,7 @@ Training smoke tests ran with local MJLab via UV and PyTorch 2.14.0+cu130. CUDA 
 | CUDA | Stones, resumed bundled Holosoma checkpoint | 8 × 1 | 1 | 20 |
 | CPU with Gloo | Stairs | 2 × 2 | 1 | 20 |
 
-The 20-world CUDA runs represent every column of the directional atlases. The smoke artifacts contain finite metrics and parameters. The checkpoint comparisons verify model updates on both bodies and carryover of all four optimizer counters on resume. The exported ONNX policies were evaluated on fixed-size test inputs against the corresponding PyTorch models with a maximum absolute difference of 2.86e-6. The CPU expert and distillation task regressions also passed after the episode-average correction. Full training is reserved for the GPU server. Multi-GPU NCCL, released-size resource use, and matched evaluation remain Phase 5 acceptance work. [Phase 5 plan](../MIGRATION_PLAN.md#phase-5--onnx-and-training-acceptance)
+The 20-world CUDA runs represent every column of the directional atlases. The smoke artifacts contain finite metrics and parameters. The checkpoint comparisons verify model updates on both bodies and carryover of all four optimizer counters on resume. The exported ONNX policies were evaluated on fixed-size test inputs against the corresponding PyTorch models with a maximum absolute difference of 2.86e-6. The CPU expert and distillation task regressions also passed after the episode-average correction. Phase 5 completed matched released-policy evaluation. Full training, multi-GPU NCCL, and released-size resource use remain server work. [Phase 5 results](PHASE_5_VALIDATION.md)
 
 The workspace stores smoke logs and the reference fixture under `artifacts/reference/phase3/`.
 

@@ -45,6 +45,7 @@ class _RewardTerrain:
         self.env = env
         entity = env.scene.terrain
         self.terrain_levels = entity.terrain_levels
+        self.max_terrain_level = entity.max_terrain_level
         routes = [tile.route for tile in entity.cfg.terrain_generator.sub_terrains.values()]
         self.terrain_type_names = list(dict.fromkeys(routes))
         self._route_ids = torch.tensor(

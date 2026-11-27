@@ -1,6 +1,6 @@
 # RPL-MJLab
 
-This repository ports the released Unitree G1 RPL training workflow from IsaacGym to local MJLab. Phases 0–4 are complete through smoke testing. The port trains PPO-MA experts for stones, stairs, and slopes and distills them into a DAgger-MA depth student with bundled assets and the **Simplified** terrain implementation. [Progress and remaining stages](MIGRATION_PLAN.md)
+This repository ports the released Unitree G1 RPL training workflow from IsaacGym to local MJLab. It trains PPO-MA experts for stones, stairs, and slopes and distills them into a DAgger-MA depth student with bundled assets and the **Simplified** terrain implementation. Local validation covers training smoke tests, released teachers and students, and standalone student playback. Full training runs on the GPU server. [Migration plan](MIGRATION_PLAN.md) · [Released-model results](docs/PHASE_5_VALIDATION.md)
 
 ## Local setup
 
@@ -53,6 +53,7 @@ Run a smoke test with the bundled teachers. The 20 worlds cover all four routes.
 | [Phase 3 validation](docs/PHASE_3_VALIDATION.md) | PPO-MA parity, training smoke tests, checkpoints, and ONNX. |
 | [Teacher train and play](docs/TEACHER_TRAIN_AND_PLAY.md) | Server training commands and interactive or headless checkpoint playback in MJLab. |
 | [Phase 4 validation](docs/PHASE_4_VALIDATION.md) | Depth and DAgger parity, distillation commands, teacher overrides, and checkpoint resume. |
+| [Phase 5 validation](docs/PHASE_5_VALIDATION.md) | Released models, matched IsaacGym and MJLab rollouts, and standalone MuJoCo results. |
 | [Simulator differences](docs/SIMULATOR_BACKEND_DIFFERENCES.md) | Active terrain, velocity limits, contact, friction, and force mapping. |
 | [Paper and source differences](docs/PAPER_SOURCE_DIFFERENCES.md) | Released behaviors that govern the port. |
 | [Archived rough-terrain experiments](docs/ROUGH_TERRAIN_EXPERIMENTS.md) | Earlier collider prototypes and capacity measurements. |

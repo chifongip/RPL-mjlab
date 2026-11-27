@@ -115,6 +115,7 @@ def check_rollout(device, *, distill=False):
     )
     env = TestEnv(cfg, device=device)
     try:
+        assert env.max_episode_length == 501
         obs, _ = env.reset()
         command = env.command_manager.get_term(UPPER_BODY_COMMAND)
         locomotion = env.command_manager.get_term(LOCOMOTION_COMMAND)
@@ -234,6 +235,13 @@ def check_rollout(device, *, distill=False):
             domain_rand = env.rpl_domain_rand_scale
         _, _, terminated, timeout, _ = env.step(action)
         assert not (terminated | timeout).any()
+        terrain_rewards = env.reward_manager.term_rewards
+        progress_index = env.reward_manager.active_terms.index("terrain_progress")
+        levels = terrain.terrain_levels.float()
+        normalized = levels / terrain.terrain_origins.shape[0]
+        if not distill:
+            normalized = (2 * normalized.mean()).expand_as(levels)
+        torch.testing.assert_close(terrain_rewards[:, progress_index], 2.0 * env.step_dt * normalized)
         torch.testing.assert_close(env.rpl_average_episode_length, average)
         torch.testing.assert_close(locomotion.height_scale, height)
         if not distill:
@@ -249,7 +257,19 @@ def check_rollout(device, *, distill=False):
         pose = robot.data.root_link_pose_w[:1].clone()
         pose[0, 0] = terrain.env_origins[0, 0] + 3.0
         robot.write_root_link_pose_to_sim(pose, env_ids=ids)
-        warmup = env.reset_all()
+        prepare = hand_forces.prepare
+
+        def check_warmup_force_points():
+            hand_pos = robot.data.body_link_pos_w[:, hand_forces.hand_ids]
+            lever = (hand_forces.point - hand_pos).norm(dim=-1)
+            assert (lever < 0.25).all(), "Warm-up hand forces must use the spawned hand poses"
+            prepare()
+
+        hand_forces.prepare = check_warmup_force_points
+        try:
+            warmup = env.reset_all()
+        finally:
+            hand_forces.prepare = prepare
         assert env.common_step_counter == 1
         assert (env.episode_length_buf <= 1).all()
         assert "old_rollout_probe" not in env.extras

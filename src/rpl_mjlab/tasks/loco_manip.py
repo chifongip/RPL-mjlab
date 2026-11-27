@@ -93,6 +93,7 @@ def _episode_length_curriculum(env, env_ids, distill):
 def make_loco_manip_cfg(profile: Profile, *, distill: bool = False):
     """Configure the migrated loco-manipulation terms for RplEnv validation."""
     cfg = RplEnvCfg(**vars(make_simplified_control_cfg(profile)))
+    cfg.isaacgym_timeout_rounding = True
     cfg.hand_force_z_min = -100.0 if distill else -60.0
     # LeggedRobotLocoManipManager overrides BaseTask's reset and never advances
     # the keyed randomization episode counter.

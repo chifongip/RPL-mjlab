@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 
+import numpy as np
 import torch
 from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
 from mjlab.utils.spaces import Box, batch_space
@@ -17,6 +19,7 @@ from rpl_mjlab.tasks.observation_history import HistoryCfg, ObservationHistory
 class RplEnvCfg(ManagerBasedRlEnvCfg):
     randomization_seed: int | None = None
     depth_camera: dict | None = None
+    isaacgym_timeout_rounding: bool = False
     observation_history: dict[str, HistoryCfg] = field(default_factory=dict)
     hand_force_z_min: float | None = None
     reward_groups: dict[str, list[str]] = field(default_factory=dict)
@@ -44,6 +47,14 @@ def _clip_observation(value):
 
 class RplEnv(ManagerBasedRlEnv):
     """Advance commands and events before scoring, and capture terminal observations."""
+
+    @property
+    def max_episode_length(self) -> int:
+        if self.cfg.isaacgym_timeout_rounding:
+            # The source computes its episode ceiling from the float32 physics timestep.
+            source_dt = float(np.float32(self.physics_dt)) * self.cfg.decimation
+            return math.ceil(self.max_episode_length_s / source_dt)
+        return super().max_episode_length
 
     def load_managers(self):
         self.depth_camera = None
@@ -166,8 +177,6 @@ class RplEnv(ManagerBasedRlEnv):
         if seed is not None:
             self.seed(seed)
         self._reset_state(env_ids)
-        if self.hand_forces is not None:
-            self.hand_forces.refresh_points()
         self.command_manager.compute(dt=0.0, env_ids=env_ids)
         self.sim.sense()
         self.obs_buf = self._live_observations(env_ids=env_ids)
@@ -196,6 +205,9 @@ class RplEnv(ManagerBasedRlEnv):
         self._reset_idx(env_ids)
         self.scene.write_data_to_sim(env_ids=env_ids)
         self.sim.forward()
+        if self.hand_forces is not None:
+            # Warp's wrenches use a world-space lever arm on the first substep too.
+            self.hand_forces.refresh_points()
 
     def get_observations(self):
         return self.obs_buf
