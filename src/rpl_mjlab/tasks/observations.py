@@ -54,12 +54,17 @@ def _hand_forces(env):
     return torch.zeros(env.num_envs, 6, device=env.device)
 
 
-def _terrain_type_idx(env):
+def terrain_routes(env):
     terrain = env.scene.terrain
     routes = [tile.route for tile in terrain.cfg.terrain_generator.sub_terrains.values()]
     ordered_routes = list(dict.fromkeys(routes))
     type_ids = torch.tensor([ordered_routes.index(route) for route in routes], device=env.device)
-    return type_ids[terrain.terrain_types, None].float()
+    return type_ids[terrain.terrain_types], ordered_routes
+
+
+def _terrain_type_idx(env):
+    route_ids, _ = terrain_routes(env)
+    return route_ids[:, None].float()
 
 
 def _term(func, *, scale=1.0, noise=0.0, **params):

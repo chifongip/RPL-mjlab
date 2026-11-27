@@ -16,6 +16,7 @@ from rpl_mjlab.tasks.observation_history import HistoryCfg, ObservationHistory
 @dataclass(kw_only=True)
 class RplEnvCfg(ManagerBasedRlEnvCfg):
     randomization_seed: int | None = None
+    depth_camera: dict | None = None
     observation_history: dict[str, HistoryCfg] = field(default_factory=dict)
     hand_force_z_min: float | None = None
     reward_groups: dict[str, list[str]] = field(default_factory=dict)
@@ -45,6 +46,11 @@ class RplEnv(ManagerBasedRlEnv):
     """Advance commands and events before scoring, and capture terminal observations."""
 
     def load_managers(self):
+        self.depth_camera = None
+        if self.cfg.depth_camera is not None:
+            from rpl_mjlab.tasks.depth_camera import RplDepthCamera
+
+            self.depth_camera = RplDepthCamera(self, self.cfg.depth_camera)
         self.hand_forces = (
             HandForces(self, self.cfg.hand_force_z_min)
             if self.cfg.hand_force_z_min is not None else None
@@ -131,6 +137,8 @@ class RplEnv(ManagerBasedRlEnv):
             self.curriculum_manager.compute(env_ids=reset_ids)
 
         self.sim.sense()
+        if self.depth_camera is not None:
+            self.depth_camera.step()
         self.obs_buf = self._live_observations()
         if self.cfg.auto_reset and len(reset_ids) > 0:
             self.recorder_manager.record_post_reset(reset_ids)
@@ -210,6 +218,8 @@ class RplEnv(ManagerBasedRlEnv):
         super()._reset_idx(env_ids)
         if self.hand_forces is not None:
             self.hand_forces.reset(env_ids)
+        if self.depth_camera is not None:
+            self.depth_camera.reset(env_ids)
 
     def _live_observations(self, env_ids=None):
         raw = self.observation_manager.compute(update_history=True, env_ids=env_ids)

@@ -21,18 +21,22 @@ def expert_algorithm_settings():
     return deepcopy(_PRESETS["algo"])
 
 
+def make_module_config(module: dict) -> ModuleConfig:
+    layer_settings = module["layer_config"]
+    layer = LayerConfig(**{
+        field.name: layer_settings[field.name] for field in fields(LayerConfig)
+        if field.name in layer_settings
+    })
+    return ModuleConfig(
+        module["type"], list(module["input_dim"]), list(module["output_dim"]), layer
+    )
+
+
 def make_ppo_config(settings: dict) -> PPOMAConfig:
     for name in ("actor_optimizer", "critic_optimizer"):
         if settings[name]["_target_"] != "torch.optim.AdamW":
             raise ValueError(f"Released PPO-MA requires AdamW for {name}")
-    module_configs = {}
-    for name, module in settings["module_dict"].items():
-        layer = LayerConfig(**{
-            field.name: module["layer_config"][field.name] for field in fields(LayerConfig)
-        })
-        module_configs[name] = ModuleConfig(
-            module["type"], list(module["input_dim"]), list(module["output_dim"]), layer
-        )
+    module_configs = {name: make_module_config(module) for name, module in settings["module_dict"].items()}
     return PPOMAConfig(
         module_dict=PPOMultiModuleDictConfig(**module_configs),
         **{

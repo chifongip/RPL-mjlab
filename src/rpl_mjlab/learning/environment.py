@@ -73,13 +73,15 @@ class ExpertEnv:
         return observations, rewards, terminated | timeouts, extras
 
     def get_checkpoint_state(self):
-        return {
+        state = {
             "average_episode_tracker": {
                 "average_episode_length": self._episode_average().detach().cpu(),
                 "suppress_next_update": getattr(self.task, "rpl_suppress_episode_update", False),
             },
-            "reward_penalty_scale": float(self.task.rpl_reward_penalty_scale),
         }
+        if hasattr(self.task, "rpl_reward_penalty_scale"):
+            state["reward_penalty_scale"] = float(self.task.rpl_reward_penalty_scale)
+        return state
 
     def load_checkpoint_state(self, state):
         if "average_episode_tracker" in state:

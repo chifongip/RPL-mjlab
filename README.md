@@ -1,6 +1,6 @@
 # RPL-MJLab
 
-This repository ports the released Unitree G1 RPL training workflow from IsaacGym to local MJLab. Phases 0–3 are complete. The port trains PPO-MA experts for stones, stairs, and slopes with bundled assets and the **Simplified** terrain implementation. [Progress and remaining stages](MIGRATION_PLAN.md)
+This repository ports the released Unitree G1 RPL training workflow from IsaacGym to local MJLab. Phases 0–4 are complete through smoke testing. The port trains PPO-MA experts for stones, stairs, and slopes and distills them into a DAgger-MA depth student with bundled assets and the **Simplified** terrain implementation. [Progress and remaining stages](MIGRATION_PLAN.md)
 
 ## Local setup
 
@@ -35,15 +35,24 @@ Load a `.pt` checkpoint in the browser viewer, or add `--headless --steps 1000` 
 ./mjlab-env.sh run python -m rpl_mjlab.learning.play stones logs/teachers/stones/model_49999.pt --forward-mps 0.5
 ```
 
+## Distill the depth student
+
+Run a smoke test with the bundled teachers. The 20 worlds cover all four routes. Omit the overrides for the released training size and schedule. [Full training, resume, and teacher overrides](docs/PHASE_4_VALIDATION.md#run)
+
+```bash
+./mjlab-env.sh run python -m rpl_mjlab.learning.distill --device cuda:0 --num-envs 20 --iterations 2
+```
+
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
-| [Migration plan](MIGRATION_PLAN.md) | Completed stages, pinned revisions, and acceptance criteria for Phases 4–5. |
+| [Migration plan](MIGRATION_PLAN.md) | Completed stages, pinned revisions, and final acceptance criteria. |
 | [Baseline validation](docs/BASELINE_VALIDATION.md) | UV smoke runs, IsaacGym references, and G1 model and controller checks. |
 | [Phase 2 validation](docs/PHASE_2_VALIDATION.md) | Task parity results, reproducible checks, and the PPO-MA adapter contract. |
 | [Phase 3 validation](docs/PHASE_3_VALIDATION.md) | PPO-MA parity, training smoke tests, checkpoints, and ONNX. |
 | [Teacher train and play](docs/TEACHER_TRAIN_AND_PLAY.md) | Server training commands and interactive or headless checkpoint playback in MJLab. |
+| [Phase 4 validation](docs/PHASE_4_VALIDATION.md) | Depth and DAgger parity, distillation commands, teacher overrides, and checkpoint resume. |
 | [Simulator differences](docs/SIMULATOR_BACKEND_DIFFERENCES.md) | Active terrain, velocity limits, contact, friction, and force mapping. |
 | [Paper and source differences](docs/PAPER_SOURCE_DIFFERENCES.md) | Released behaviors that govern the port. |
 | [Archived rough-terrain experiments](docs/ROUGH_TERRAIN_EXPERIMENTS.md) | Earlier collider prototypes and capacity measurements. |
@@ -56,6 +65,6 @@ Load a `.pt` checkpoint in the browser viewer, or add `--headless --steps 1000` 
 | [`src/rpl_mjlab/robots/g1`](src/rpl_mjlab/robots/g1) | G1 model construction and released joint control. |
 | [`src/rpl_mjlab/tasks`](src/rpl_mjlab/tasks) | Task configuration, environment lifecycle, observations, commands, and rewards. |
 | [`src/rpl_mjlab/terrains`](src/rpl_mjlab/terrains) | Simplified terrain geometry, height sampling, and terrain rays. |
-| [`src/rpl_mjlab/learning`](src/rpl_mjlab/learning) | Expert presets, PPO-MA trainer, task adapter, and artifacts. |
-| [`src/rpl_mjlab/_vendor`](src/rpl_mjlab/_vendor) | Pinned sampling, rewards, and PPO components with provenance and licenses. |
+| [`src/rpl_mjlab/learning`](src/rpl_mjlab/learning) | Expert and distillation presets, PPO-MA and DAgger-MA trainers, task adapter, and artifacts. |
+| [`src/rpl_mjlab/_vendor`](src/rpl_mjlab/_vendor) | Pinned sampling, rewards, policy, and camera components with provenance and licenses. |
 | [`scripts`](scripts) and [`tests/fixtures`](tests/fixtures) | CPU and GPU checks and the checked-in joint-control fixture. |

@@ -181,6 +181,35 @@ class PPOCriticEncoder(PPOCritic):
         return super().evaluate({"critic_obs": input_critic})
 
 
+class PPOActorVisionTransformerEncoder(PPOActorEncoder):
+
+    def __init__(self, obs_dim_dict, module_config_dict, num_actions, init_noise_std, history_length):
+        super().__init__(obs_dim_dict, module_config_dict, num_actions, init_noise_std, history_length)
+        self._vision_mask_input_name = getattr(self.actor_module, "vision_mask_input_name", "")
+
+    def _get_input(self, actor_obs: torch.Tensor) -> torch.Tensor:
+        if actor_obs.shape[-1] != self.actor_module.input_dim:
+            raise ValueError(f"Actor Obs must be {self.actor_module.input_dim}, got {actor_obs.shape[-1]}")
+        self.encoder_obs = actor_obs[..., self.actor_module.input_indices_dict[self.encoder_input_name]]
+        self.actor_state_obs = torch.cat(
+            [
+                actor_obs[..., self.actor_module.input_indices_dict[name]]
+                for name in self.module_input_name
+            ],
+            -1,
+        )
+
+        v_cmd = None
+        if self._vision_mask_input_name and self._vision_mask_input_name in self.actor_module.input_indices_dict:
+            v_cmd = actor_obs[..., self.actor_module.input_indices_dict[self._vision_mask_input_name]]
+
+        if self.actor_module.encoder is not None:
+            self.actor_encoder_obs = self.actor_module.encoder(self.encoder_obs, self.actor_state_obs, v_cmd=v_cmd)
+        else:
+            self.actor_encoder_obs = self.encoder_obs
+        return torch.cat((self.actor_encoder_obs, self.actor_state_obs), dim=-1)
+
+
 def setup_ppo_actor_module(
     obs_dim_dict,
     module_config,

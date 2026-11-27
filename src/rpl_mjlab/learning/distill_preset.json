@@ -1,0 +1,637 @@
+{
+  "training": {
+    "name": "g1_29dof_rpl_distill",
+    "seed": 1,
+    "num_envs": 8192
+  },
+  "algo": {
+    "module_dict": {
+      "actor_lower_body": {
+        "type": "VisionTransformerEncoder",
+        "input_dim": [
+          "actor_state_obs",
+          "perception_obs",
+          "command_lin_vel_obs"
+        ],
+        "output_dim": [
+          "robot_action_dim"
+        ],
+        "layer_config": {
+          "hidden_dims": [
+            512,
+            256,
+            256,
+            128
+          ],
+          "activation": "ELU",
+          "dropout_prob": 0.0,
+          "use_layer_norm": false,
+          "encoder_activation": "ReLU",
+          "encoder_output_dim": null,
+          "encoder_hidden_dims": null,
+          "encoder_input_name": "perception_obs",
+          "input_channels": 2,
+          "input_height": 27,
+          "input_width": 48,
+          "hidden_channels": [
+            16,
+            32,
+            32
+          ],
+          "kernel_size": 4,
+          "stride": 2,
+          "padding": 1,
+          "module_input_name": [
+            "actor_state_obs"
+          ],
+          "embed_dim": 64,
+          "num_heads": 4,
+          "num_blocks": 4,
+          "attention_type": "self",
+          "use_ffn": true,
+          "ffn_hidden_dim": 256,
+          "use_pos_encoding": true,
+          "use_final_ln": false,
+          "aggregation_method": "last",
+          "num_cameras": 2,
+          "use_vision_mask": true,
+          "vision_mask_input_name": "command_lin_vel_obs",
+          "vision_mask_k": 4.0,
+          "vision_mask_v_th": 0.2,
+          "vision_mask_hard_cutoff": 0.1,
+          "vision_tokens": "channel",
+          "independent_camera_init": true,
+          "terrain_proportions": [],
+          "terrain_types": []
+        }
+      },
+      "actor_teacher_lower_body": {
+        "type": "MoECNNEncoder",
+        "input_dim": [
+          "actor_teacher_state_obs",
+          "perception_obs_wo_noise"
+        ],
+        "output_dim": [
+          "robot_action_dim"
+        ],
+        "layer_config": {
+          "hidden_dims": [
+            512,
+            256,
+            256,
+            128
+          ],
+          "activation": "ELU",
+          "dropout_prob": 0.0,
+          "use_layer_norm": false,
+          "encoder_activation": "ReLU",
+          "encoder_output_dim": null,
+          "encoder_hidden_dims": null,
+          "encoder_input_name": "perception_obs_wo_noise",
+          "input_channels": 1,
+          "input_height": 16,
+          "input_width": 10,
+          "hidden_channels": [
+            16,
+            16
+          ],
+          "kernel_size": 4,
+          "stride": 2,
+          "padding": 1,
+          "module_input_name": [
+            "actor_teacher_state_obs"
+          ],
+          "embed_dim": 64,
+          "num_heads": 4,
+          "num_blocks": 1,
+          "attention_type": "cross",
+          "use_ffn": true,
+          "ffn_hidden_dim": null,
+          "use_pos_encoding": true,
+          "use_final_ln": false,
+          "aggregation_method": "last",
+          "num_cameras": 1,
+          "use_vision_mask": false,
+          "vision_mask_input_name": "",
+          "vision_mask_k": 4.0,
+          "vision_mask_v_th": 0.2,
+          "vision_mask_hard_cutoff": 0.0,
+          "vision_tokens": "spatial",
+          "independent_camera_init": false,
+          "terrain_proportions": [],
+          "terrain_types": []
+        }
+      },
+      "actor_upper_body": {
+        "type": "MLP",
+        "input_dim": [
+          "actor_state_obs"
+        ],
+        "output_dim": [
+          "robot_action_dim"
+        ],
+        "layer_config": {
+          "hidden_dims": [
+            512,
+            256,
+            256,
+            128
+          ],
+          "activation": "ELU",
+          "dropout_prob": 0.0,
+          "use_layer_norm": false,
+          "encoder_activation": "ELU",
+          "encoder_output_dim": null,
+          "encoder_hidden_dims": null,
+          "encoder_input_name": "",
+          "input_channels": 1,
+          "input_height": 1,
+          "input_width": 1,
+          "hidden_channels": null,
+          "kernel_size": 3,
+          "stride": 1,
+          "padding": "same",
+          "module_input_name": [],
+          "embed_dim": 64,
+          "num_heads": 4,
+          "num_blocks": 1,
+          "attention_type": "cross",
+          "use_ffn": true,
+          "ffn_hidden_dim": null,
+          "use_pos_encoding": true,
+          "use_final_ln": false,
+          "aggregation_method": "last",
+          "num_cameras": 1,
+          "use_vision_mask": false,
+          "vision_mask_input_name": "",
+          "vision_mask_k": 4.0,
+          "vision_mask_v_th": 0.2,
+          "vision_mask_hard_cutoff": 0.0,
+          "vision_tokens": "spatial",
+          "independent_camera_init": false,
+          "terrain_proportions": [],
+          "terrain_types": []
+        }
+      },
+      "actor_teacher_upper_body": {
+        "type": "MoEMLP",
+        "input_dim": [
+          "actor_teacher_state_obs"
+        ],
+        "output_dim": [
+          "robot_action_dim"
+        ],
+        "layer_config": {
+          "hidden_dims": [
+            512,
+            256,
+            256,
+            128
+          ],
+          "activation": "ELU",
+          "dropout_prob": 0.0,
+          "use_layer_norm": false,
+          "encoder_activation": "ELU",
+          "encoder_output_dim": null,
+          "encoder_hidden_dims": null,
+          "encoder_input_name": "",
+          "input_channels": 1,
+          "input_height": 1,
+          "input_width": 1,
+          "hidden_channels": null,
+          "kernel_size": 3,
+          "stride": 1,
+          "padding": "same",
+          "module_input_name": [],
+          "embed_dim": 64,
+          "num_heads": 4,
+          "num_blocks": 1,
+          "attention_type": "cross",
+          "use_ffn": true,
+          "ffn_hidden_dim": null,
+          "use_pos_encoding": true,
+          "use_final_ln": false,
+          "aggregation_method": "last",
+          "num_cameras": 1,
+          "use_vision_mask": false,
+          "vision_mask_input_name": "",
+          "vision_mask_k": 4.0,
+          "vision_mask_v_th": 0.2,
+          "vision_mask_hard_cutoff": 0.0,
+          "vision_tokens": "spatial",
+          "independent_camera_init": false,
+          "terrain_proportions": [],
+          "terrain_types": []
+        }
+      },
+      "actor_encoder_teacher_lower_body": {
+        "type": "CNNEncoder",
+        "input_dim": [
+          "actor_state_obs",
+          "perception_obs_wo_noise"
+        ],
+        "output_dim": [
+          "robot_action_dim"
+        ],
+        "layer_config": {
+          "hidden_dims": [
+            512,
+            256,
+            256,
+            128
+          ],
+          "activation": "ELU",
+          "dropout_prob": 0.0,
+          "use_layer_norm": false,
+          "encoder_activation": "ReLU",
+          "encoder_output_dim": null,
+          "encoder_hidden_dims": null,
+          "encoder_input_name": "perception_obs_wo_noise",
+          "input_channels": 1,
+          "input_height": 16,
+          "input_width": 10,
+          "hidden_channels": [
+            16,
+            16
+          ],
+          "kernel_size": 4,
+          "stride": 2,
+          "padding": 1,
+          "module_input_name": [
+            "actor_state_obs"
+          ],
+          "embed_dim": 64,
+          "num_heads": 4,
+          "num_blocks": 1,
+          "attention_type": "cross",
+          "use_ffn": true,
+          "ffn_hidden_dim": null,
+          "use_pos_encoding": true,
+          "use_final_ln": false,
+          "aggregation_method": "last",
+          "num_cameras": 1,
+          "use_vision_mask": false,
+          "vision_mask_input_name": "",
+          "vision_mask_k": 4.0,
+          "vision_mask_v_th": 0.2,
+          "vision_mask_hard_cutoff": 0.0,
+          "vision_tokens": "spatial",
+          "independent_camera_init": false,
+          "terrain_proportions": [],
+          "terrain_types": []
+        }
+      },
+      "actor_encoder_teacher_upper_body": null,
+      "critic_lower_body": {
+        "type": "MLP",
+        "input_dim": [
+          "critic_state_obs",
+          "perception_obs_wo_noise"
+        ],
+        "output_dim": [
+          1
+        ],
+        "layer_config": {
+          "hidden_dims": [
+            512,
+            256,
+            256,
+            128
+          ],
+          "activation": "ELU",
+          "dropout_prob": 0.0,
+          "use_layer_norm": false,
+          "encoder_activation": "ELU",
+          "encoder_output_dim": null,
+          "encoder_hidden_dims": null,
+          "encoder_input_name": "",
+          "input_channels": 1,
+          "input_height": 1,
+          "input_width": 1,
+          "hidden_channels": null,
+          "kernel_size": 3,
+          "stride": 1,
+          "padding": "same",
+          "module_input_name": [],
+          "embed_dim": 64,
+          "num_heads": 4,
+          "num_blocks": 1,
+          "attention_type": "cross",
+          "use_ffn": true,
+          "ffn_hidden_dim": null,
+          "use_pos_encoding": true,
+          "use_final_ln": false,
+          "aggregation_method": "last",
+          "num_cameras": 1,
+          "use_vision_mask": false,
+          "vision_mask_input_name": "",
+          "vision_mask_k": 4.0,
+          "vision_mask_v_th": 0.2,
+          "vision_mask_hard_cutoff": 0.0,
+          "vision_tokens": "spatial",
+          "independent_camera_init": false,
+          "terrain_proportions": [],
+          "terrain_types": []
+        }
+      },
+      "critic_upper_body": {
+        "type": "MLP",
+        "input_dim": [
+          "critic_state_obs"
+        ],
+        "output_dim": [
+          1
+        ],
+        "layer_config": {
+          "hidden_dims": [
+            512,
+            256,
+            256,
+            128
+          ],
+          "activation": "ELU",
+          "dropout_prob": 0.0,
+          "use_layer_norm": false,
+          "encoder_activation": "ELU",
+          "encoder_output_dim": null,
+          "encoder_hidden_dims": null,
+          "encoder_input_name": "",
+          "input_channels": 1,
+          "input_height": 1,
+          "input_width": 1,
+          "hidden_channels": null,
+          "kernel_size": 3,
+          "stride": 1,
+          "padding": "same",
+          "module_input_name": [],
+          "embed_dim": 64,
+          "num_heads": 4,
+          "num_blocks": 1,
+          "attention_type": "cross",
+          "use_ffn": true,
+          "ffn_hidden_dim": null,
+          "use_pos_encoding": true,
+          "use_final_ln": false,
+          "aggregation_method": "last",
+          "num_cameras": 1,
+          "use_vision_mask": false,
+          "vision_mask_input_name": "",
+          "vision_mask_k": 4.0,
+          "vision_mask_v_th": 0.2,
+          "vision_mask_hard_cutoff": 0.0,
+          "vision_tokens": "spatial",
+          "independent_camera_init": false,
+          "terrain_proportions": [],
+          "terrain_types": []
+        }
+      }
+    },
+    "body_keys": [
+      "lower_body",
+      "upper_body"
+    ],
+    "num_learning_iterations": 20000,
+    "num_learning_epochs": 5,
+    "num_mini_batches": 4,
+    "num_steps_per_env": 24,
+    "save_interval": 100,
+    "init_at_random_ep_len": true,
+    "actor_learning_rate": 0.001,
+    "actor_optimizer": {
+      "_target_": "torch.optim.Adam",
+      "weight_decay": 0.0
+    },
+    "max_grad_norm": 1.0,
+    "bc_loss_coef": 1.0,
+    "init_noise_std_lower_body": 0.8,
+    "init_noise_std_upper_body": 0.6,
+    "loss_types": {
+      "lower_body": "mse",
+      "upper_body": "mse"
+    },
+    "use_encoder_loss": {
+      "lower_body": false,
+      "upper_body": false
+    },
+    "encoder_loss_coef": {
+      "lower_body": 1.0,
+      "upper_body": 0.0
+    },
+    "use_critic": false,
+    "value_loss_coef": 1.0,
+    "gamma": 0.99,
+    "lam": 0.95,
+    "use_clipped_value_loss": true,
+    "clip_param": 0.2,
+    "critic_learning_rate": 0.001,
+    "critic_optimizer": {
+      "_target_": "torch.optim.Adam",
+      "weight_decay": 0.0
+    },
+    "use_scheduler": true,
+    "scheduler_type": "CosineAnnealingLR",
+    "num_scheduler_iterations": 10000,
+    "scheduler_params": {
+      "eta_min": 1e-06
+    },
+    "use_warmup": true,
+    "warmup_params": {
+      "warmup_steps": 100,
+      "warmup_start_factor": 0.001,
+      "warmup_end_factor": 1.0
+    },
+    "ckpt_teacher": "models",
+    "ckpt_actor_module": null,
+    "ckpt_encoder_teacher": null,
+    "load_optimizer": true,
+    "eval_callbacks": null,
+    "log_raw_episode": false,
+    "route_obs_name": "terrain_idx_obs",
+    "ckpt_teacher_wandb": {
+      "slopes": "",
+      "stairs_up": "",
+      "stairs_down": "",
+      "stepping_stones_columns": ""
+    }
+  },
+  "camera": {
+    "poses": {
+      "front_depth": {
+        "camera_body_link": "torso_link",
+        "camera_offset": [
+          0.135,
+          0.06,
+          0.02
+        ],
+        "camera_rotation": [
+          0.0,
+          75.0,
+          0.0
+        ]
+      },
+      "back_depth": {
+        "camera_body_link": "torso_link",
+        "camera_offset": [
+          -0.125,
+          -0.06,
+          0.02
+        ],
+        "camera_rotation": [
+          0.0,
+          75.0,
+          180.0
+        ]
+      }
+    },
+    "props": {
+      "image_type": "depth",
+      "width": 240,
+      "height": 135,
+      "resized_width": 48,
+      "resized_height": 27,
+      "horizontal_fov": 101.41,
+      "vertical_fov": 69.0,
+      "near_clip": 0.1,
+      "far_clip": 2.0,
+      "frame_rate": 10,
+      "image_show": false,
+      "depth_delay": 2,
+      "depth_buffer_len": 4,
+      "depth_delay_range": [
+        2,
+        2
+      ]
+    },
+    "ray_cast_width": 240,
+    "ray_cast_height": 135,
+    "ray_far_plane": 2.5,
+    "noise": {
+      "enable": true,
+      "std_multiplier": 0.1,
+      "dropout_prob": 0.05,
+      "dropout_value": -2.5
+    },
+    "pose_randomization": {
+      "enable": true,
+      "translation_min": [
+        -0.025,
+        -0.025,
+        -0.025
+      ],
+      "translation_max": [
+        0.025,
+        0.025,
+        0.025
+      ],
+      "rotation_min_deg": [
+        -2.5,
+        -3.0,
+        -2.5
+      ],
+      "rotation_max_deg": [
+        2.5,
+        3.0,
+        2.5
+      ]
+    },
+    "fov_randomization": {
+      "enable": true,
+      "min_fov_deg": 96.41,
+      "max_fov_deg": 106.41
+    },
+    "resize": {
+      "enable": true,
+      "mode": "bicubic",
+      "antialias": true
+    },
+    "dynamic_meshes": {
+      "enable": true,
+      "body_meshes": {
+        "pelvis_contour_link.STL": "pelvis",
+        "pelvis.STL": "pelvis",
+        "left_hip_roll_link.STL": "left_hip_roll_link",
+        "left_hip_yaw_link.STL": "left_hip_yaw_link",
+        "left_knee_link.STL": "left_knee_link",
+        "left_ankle_roll_link.STL": "left_ankle_roll_link",
+        "right_hip_roll_link.STL": "right_hip_roll_link",
+        "right_hip_yaw_link.STL": "right_hip_yaw_link",
+        "right_knee_link.STL": "right_knee_link",
+        "right_ankle_roll_link.STL": "right_ankle_roll_link",
+        "left_shoulder_yaw_link.STL": "left_shoulder_yaw_link",
+        "left_elbow_link.STL": "left_elbow_link",
+        "left_wrist_roll_link.STL": "left_wrist_roll_link",
+        "left_wrist_pitch_link.STL": "left_wrist_pitch_link",
+        "left_wrist_yaw_link.STL": "left_wrist_yaw_link",
+        "left_rubber_hand.STL": "left_rubber_hand",
+        "right_shoulder_yaw_link.STL": "right_shoulder_yaw_link",
+        "right_elbow_link.STL": "right_elbow_link",
+        "right_wrist_roll_link.STL": "right_wrist_roll_link",
+        "right_wrist_pitch_link.STL": "right_wrist_pitch_link",
+        "right_wrist_yaw_link.STL": "right_wrist_yaw_link",
+        "right_rubber_hand.STL": "right_rubber_hand"
+      },
+      "meshes_root": "robots/g1/meshes"
+    },
+    "random_depth_occlusion": {
+      "enable": true,
+      "mask": [
+        1,
+        2,
+        3
+      ],
+      "box": [
+        90,
+        50,
+        0,
+        0
+      ],
+      "prob": 1.0,
+      "diff": 30,
+      "terrain_bias": 0.15,
+      "p_none": 0.1,
+      "p_small": 0.45,
+      "p_large": 0.45,
+      "share_across_cameras": true
+    }
+  },
+  "routes": {
+    "stepping_stones_columns": 0.35,
+    "slopes": 0.15,
+    "stairs_up": 0.25,
+    "stairs_down": 0.25
+  },
+  "command_ranges": {
+    "lin_vel_x": [
+      -1.0,
+      1.0
+    ],
+    "lin_vel_y": [
+      -1.0,
+      1.0
+    ],
+    "ang_vel_yaw": [
+      -1.0,
+      1.0
+    ],
+    "heading": [
+      -3.14,
+      3.14
+    ],
+    "base_height": [
+      -0.3,
+      0.0
+    ],
+    "waist_yaw": [
+      -1.0,
+      1.0
+    ],
+    "waist_roll": [
+      -0.0,
+      0.0
+    ],
+    "waist_pitch": [
+      -0.5,
+      1.57
+    ]
+  }
+}

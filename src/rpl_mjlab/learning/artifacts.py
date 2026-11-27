@@ -33,15 +33,20 @@ def save_checkpoint(state: dict, path: Path) -> None:
 
 def export_expert(path: Path, actors, keys, obs_dims, device, checkpoint_metadata) -> None:
     profile = checkpoint_metadata["experiment_config"]["profile"]
+    export_policy(path, actors, keys, obs_dims, device, checkpoint_metadata,
+                  policy="ppo_ma", opset=13, command_ranges=EXPERTS[profile]["command_ranges"])
+
+
+def export_policy(path, actors, keys, obs_dims, device, checkpoint_metadata, *, policy, opset, command_ranges):
     urdf = ASSET_ROOT / "robots" / G1["urdf_file"]
     metadata = {
         "dof_names": JOINT_NAMES,
         "kp": G1["kp"],
         "kd": G1["kd"],
-        "command_ranges": EXPERTS[profile]["command_ranges"],
+        "command_ranges": command_ranges,
         "robot_urdf": urdf.read_text(),
         "robot_urdf_path": str(urdf.relative_to(ASSET_ROOT)),
-        "policy": "ppo_ma",
+        "policy": policy,
         "body_keys": list(keys),
         **checkpoint_metadata,
     }
@@ -52,7 +57,7 @@ def export_expert(path: Path, actors, keys, obs_dims, device, checkpoint_metadat
         temporary,
         input_names=[f"actor_obs_{key}" for key in keys],
         output_names=["action"],
-        opset_version=13,
+        opset_version=opset,
         dynamo=False,
     )
     model = onnx.load(temporary)
