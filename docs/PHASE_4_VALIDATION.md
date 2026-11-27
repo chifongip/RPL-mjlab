@@ -39,11 +39,15 @@ Use the student guide for smoke tests, full distillation, teacher overrides, res
 
 To regenerate the reference fixtures, activate the pinned Holosoma environment described in the baseline guide. From the port root, run the capture commands with its Python. Run the check commands with the MJLab UV wrapper. The local workspace stores the fixtures and named validation logs under `artifacts/reference/phase4/`. [Reference environment](BASELINE_VALIDATION.md#regenerate-reference-fixtures)
 
+Use the same CPU or CUDA device type for depth capture and comparison. For CUDA, set `device=cuda:0` and use a separate fixture path. For an older untagged fixture, pass its original device type with `--fixture-device cpu` or `--fixture-device cuda` during the check.
+
 ```bash
 dest=artifacts/reference/phase4
+device=cpu
+depth_fixture="$dest/depth-cpu.pt"
 mkdir -p "$dest"
 OMP_NUM_THREADS=2 python -B scripts/check_dagger_ma.py capture "$dest/dagger-fixture.pt"
-OMP_NUM_THREADS=2 python -B scripts/check_distillation_depth.py capture "$dest/depth-fixture.pt"
+OMP_NUM_THREADS=2 python -B scripts/check_distillation_depth.py capture "$depth_fixture" --device "$device"
 OMP_NUM_THREADS=2 ./mjlab-env.sh run python -B scripts/check_dagger_ma.py check "$dest/dagger-fixture.pt"
-OMP_NUM_THREADS=2 ./mjlab-env.sh run python -B scripts/check_distillation_depth.py check "$dest/depth-fixture.pt" --lifecycle
+OMP_NUM_THREADS=2 ./mjlab-env.sh run python -B scripts/check_distillation_depth.py check "$depth_fixture" --device "$device" --lifecycle
 ```

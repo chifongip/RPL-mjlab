@@ -175,6 +175,7 @@ class DAggerMultiActorMoE:
         log = TrainingLog(
             self.output, device=self.device, num_envs=self.env.num_envs,
             num_steps=config["num_steps_per_env"], world_size=self.world_size,
+            log_raw_episode=config["log_raw_episode"],
         )
         try:
             for actor in self.actors.values():

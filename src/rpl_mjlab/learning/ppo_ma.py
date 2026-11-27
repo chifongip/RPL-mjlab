@@ -69,6 +69,7 @@ class PPOMultiActorCritic:
             num_envs=env.num_envs,
             num_steps=config.num_steps_per_env,
             world_size=world_size,
+            log_raw_episode=config.log_raw_episode,
         )
 
         self.keys = tuple(self.config.body_keys)

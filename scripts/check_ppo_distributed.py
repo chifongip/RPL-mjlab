@@ -1,11 +1,13 @@
-"""Check that one non-finite PPO-MA loss skips the minibatch on every rank."""
+"""Check that a non-finite RPL reward skips the PPO-MA minibatch on every rank."""
 
 from types import SimpleNamespace
 
 import torch
 import torch.distributed as dist
+from mjlab.managers.reward_manager import RewardTermCfg
 
 from rpl_mjlab.learning.ppo_ma import PPOMultiActorCritic
+from rpl_mjlab.tasks.reward_manager import RplRewardManager
 
 
 def main() -> None:
@@ -27,21 +29,30 @@ def main() -> None:
         trainer.critics = {key: critic}
         trainer.actor_optimizers = {key: torch.optim.AdamW(actor.parameters(), lr=0.1)}
         trainer.critic_optimizers = {key: torch.optim.AdamW(critic.parameters(), lr=0.1)}
+        env = SimpleNamespace(num_envs=1, device="cpu", scene={}, reward=0.0)
+        manager = RplRewardManager({
+            "probe": RewardTermCfg(func=lambda env: torch.tensor([env.reward]), weight=1.0)
+        }, env)
 
         def losses(batch, _key):
-            actor_loss = actor.weight.sum()
+            actor_loss = actor.weight.sum() + batch["reward"].sum()
             critic_loss = critic.weight.sum()
-            if batch["inject_nonfinite"] and rank == 1:
-                actor_loss = actor_loss * torch.nan
             return dict(
                 actor_loss=actor_loss, critic_loss=critic_loss, value_loss=critic_loss,
                 surrogate_loss=actor_loss, entropy_loss=actor_loss, kl_mean=actor_loss,
             )
 
         trainer._compute_ppo_loss = losses
-        assert trainer._update_algo_step({"inject_nonfinite": True}, {}, key) == {}
+        for invalid in (torch.nan, torch.inf, -torch.inf):
+            env.reward = invalid if rank == 1 else 0.0
+            manager.compute(0.02)
+            reward = manager.term_rewards[:, 0]
+            assert torch.isfinite(reward).all().item() == (rank != 1)
+            assert trainer._update_algo_step({"reward": reward}, {}, key) == {}
         assert actor.weight.item() == critic.weight.item() == 1.0
-        assert trainer._update_algo_step({"inject_nonfinite": False}, {}, key)
+        env.reward = 0.0
+        manager.compute(0.02)
+        assert trainer._update_algo_step({"reward": manager.term_rewards[:, 0]}, {}, key)
         params = torch.stack((actor.weight.detach(), critic.weight.detach()))
         assert (params < 1).all()
         other = params.clone()

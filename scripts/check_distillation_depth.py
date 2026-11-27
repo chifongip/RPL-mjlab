@@ -183,15 +183,32 @@ def main():
     parser.add_argument("mode", choices=("capture", "check"))
     parser.add_argument("fixture", type=Path)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--fixture-device", type=torch.device, help="Capture device of an older, untagged fixture")
     parser.add_argument("--lifecycle", action="store_true", help="Also exercise camera timing in RplEnv")
     args = parser.parse_args()
-    source = args.mode == "capture"
-    results = measure(source, args.device)
-    if source:
-        torch.save(results, args.fixture)
+    device = torch.device(args.device)
+    if args.mode == "capture":
+        if args.fixture_device is not None:
+            parser.error("Use --device to select the capture device")
+        results = measure(True, args.device)
+        torch.save({"capture_device": str(device), "measurements": results}, args.fixture)
         return
-    reference = torch.load(args.fixture, map_location="cpu", weights_only=True)
-    for key, value in results.items():
+
+    fixture = torch.load(args.fixture, map_location="cpu", weights_only=True)
+    if "capture_device" in fixture:
+        if args.fixture_device is not None:
+            parser.error("--fixture-device is only for fixtures without capture metadata")
+        capture_device = torch.device(fixture["capture_device"])
+        reference = fixture["measurements"]
+    else:
+        if args.fixture_device is None:
+            parser.error("This fixture has no capture device. Recapture it or supply its original --fixture-device.")
+        capture_device = args.fixture_device
+        reference = fixture
+    if capture_device.type != device.type:
+        parser.error(f"Fixture captured on {capture_device} cannot check {device}. Capture a {device.type} fixture.")
+
+    for key, value in measure(False, args.device).items():
         torch.testing.assert_close(value, reference[key], atol=5e-6, rtol=2e-5, msg=key)
         print(f"{key}: maximum absolute difference {(value - reference[key]).abs().max():.3g}")
     if args.lifecycle:

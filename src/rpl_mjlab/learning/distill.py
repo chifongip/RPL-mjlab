@@ -28,11 +28,14 @@ def main() -> None:
     parser.add_argument("--seed", type=int)
     parser.add_argument("--output", type=Path, help="New output directory")
     parser.add_argument("--resume", type=Path, help="DAgger-MA student checkpoint")
+    parser.add_argument("--log-raw-episode", action="store_true", help="Log unweighted episode rewards")
     parser.add_argument("--teacher-root", type=Path, help="Teacher checkpoint tree, default is bundled assets")
     parser.add_argument("--teacher", metavar="ROUTE=PATH_OR_WANDB_URI", action="append", default=[])
     args = parser.parse_args()
     preset = distillation_settings()
     config, training, routes = preset["algo"], preset["training"], preset["routes"]
+    if args.log_raw_episode:
+        config["log_raw_episode"] = True
     overrides = {}
     for value in args.teacher:
         route, _, path = value.partition("=")

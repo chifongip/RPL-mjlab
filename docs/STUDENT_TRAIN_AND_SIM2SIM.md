@@ -24,6 +24,8 @@ The full preset uses 8,192 total worlds and 20,000 iterations. The example uses 
 
 Omit teacher overrides to use the bundled checkpoints. Use `--teacher-root` with a release-layout checkpoint tree, or set individual `--teacher ROUTE=PATH` overrides. A route can also use `wandb://ENTITY/PROJECT/RUN/FILE.pt` with configured W&B credentials. The runner saves matching student `.pt` and `.onnx` files. Resume from the `.pt` file. A fresh full run writes `model_19999.onnx` for sim2sim. [Checkpoint and schedule behavior](PHASE_4_VALIDATION.md#source-contract)
 
+TensorBoard records weighted episode rewards, terrain levels, and curriculum scales. Pass `--log-raw-episode` to include unweighted episode rewards.
+
 ```bash
 ./mjlab-env.sh run python -m rpl_mjlab.learning.distill \
   --device cuda:0 --num-envs 20 --iterations 1 \

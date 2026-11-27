@@ -181,3 +181,4 @@ class PPOMAConfig:
     min_actor_learning_rate: float | None
     max_critic_learning_rate: float | None
     min_critic_learning_rate: float | None
+    log_raw_episode: bool = False

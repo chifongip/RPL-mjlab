@@ -12,7 +12,9 @@ from mjlab.utils.spaces import Box, batch_space
 
 from rpl_mjlab.tasks.hand_forces import HandForces
 from rpl_mjlab.tasks.locomotion_command import LOCOMOTION_COMMAND
+from rpl_mjlab.tasks.motion_command import UPPER_BODY_COMMAND
 from rpl_mjlab.tasks.observation_history import HistoryCfg, ObservationHistory
+from rpl_mjlab.tasks.reward_manager import RplRewardManager
 
 
 @dataclass(kw_only=True)
@@ -72,11 +74,21 @@ class RplEnv(ManagerBasedRlEnv):
         if self.cfg.reward_groups:
             from rpl_mjlab.tasks.rewards import RewardState
 
+            self.reward_manager = RplRewardManager(
+                self.cfg.rewards, self, scale_by_dt=self.cfg.scale_rewards_by_dt
+            )
             self.rpl_reward_state = RewardState(self)
             terms = self.reward_manager.active_terms
             self._reward_groups = {
                 group: [terms.index(name) for name in names]
                 for group, names in self.cfg.reward_groups.items()
+            }
+            terrain = self.rpl_reward_state.terrain
+            self._max_terrain_levels = terrain.terrain_levels.clone()
+            routes = terrain.terrain_type_idx
+            self._terrain_route_rows = {
+                terrain.terrain_type_names[index]: (routes == index).nonzero(as_tuple=True)[0]
+                for index in routes.unique().tolist()
             }
 
     def step(self, action):
@@ -84,6 +96,7 @@ class RplEnv(ManagerBasedRlEnv):
             raise RuntimeError("Reset finished worlds before stepping RplEnv again")
 
         self.extras["log"] = {}
+        self.extras.pop("rpl_reward_episodes", None)
         self.action_manager.process_action(action.to(self.device))
         if self.hand_forces is not None:
             self.hand_forces.prepare()
@@ -125,6 +138,7 @@ class RplEnv(ManagerBasedRlEnv):
             self.extras["rewards_ma"] = {
                 group: terms[:, indices].sum(dim=1) for group, indices in self._reward_groups.items()
             }
+            self.extras["to_log"] = self._training_metrics()
         if self.cfg.only_positive_reward:
             self.reward_buf = self.reward_buf.clamp_min(0.0)
         self.metrics_manager.compute()
@@ -146,6 +160,11 @@ class RplEnv(ManagerBasedRlEnv):
         else:
             # Holosoma invokes its reset curricula even for an empty batch.
             self.curriculum_manager.compute(env_ids=reset_ids)
+        if self.cfg.reward_groups:
+            if hasattr(self, "rpl_reward_penalty_scale"):
+                self.extras["to_log"]["penalty_scale"] = self.rpl_reward_penalty_scale
+            if hasattr(self, "rpl_domain_rand_scale"):
+                self.extras["to_log"]["domain_rand_scale"] = self.rpl_domain_rand_scale
 
         self.sim.sense()
         if self.depth_camera is not None:
@@ -228,10 +247,38 @@ class RplEnv(ManagerBasedRlEnv):
         for history in self._rpl_history.values():
             history.reset(env_ids)
         super()._reset_idx(env_ids)
+        if self.cfg.reward_groups:
+            self.extras["rpl_reward_episodes"] = self.reward_manager.completed_episodes
+            rows = slice(None) if env_ids is None else env_ids
+            levels = self.scene.terrain.terrain_levels[rows]
+            self._max_terrain_levels[rows] = torch.maximum(self._max_terrain_levels[rows], levels)
         if self.hand_forces is not None:
             self.hand_forces.reset(env_ids)
         if self.depth_camera is not None:
             self.depth_camera.reset(env_ids)
+
+    def _training_metrics(self):
+        levels = self.scene.terrain.terrain_levels.float()
+        highest = self._max_terrain_levels.float()
+        locomotion = self.command_manager.get_term(LOCOMOTION_COMMAND)
+        motion = self.command_manager.get_term(UPPER_BODY_COMMAND)
+        control = self.action_manager.get_term("joint_control")
+        metrics = {
+            "average_episode_length": torch.as_tensor(
+                getattr(self, "rpl_average_episode_length", 0.0), device=self.device
+            ),
+            "terrain_level": levels.mean(),
+            "max_terrain_level": highest.mean(),
+            "command_height_scale": locomotion.height_scale.mean(),
+            "waist_command_scale": locomotion.waist_scale.mean(),
+            "upper_body_motion_scale": motion.scale.mean(),
+            "apply_force_scale": self.hand_forces.scale.mean(),
+            "action_clip_frac": control.action_clip_fraction(),
+        }
+        for name, ids in self._terrain_route_rows.items():
+            metrics[f"terrain_level_{name}"] = levels[ids].mean()
+            metrics[f"max_terrain_level_{name}"] = highest[ids].mean()
+        return metrics
 
     def _live_observations(self, env_ids=None):
         raw = self.observation_manager.compute(update_history=True, env_ids=env_ids)

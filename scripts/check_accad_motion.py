@@ -103,6 +103,7 @@ def check_rollout(device, *, distill=False):
     cfg.commands[UPPER_BODY_COMMAND].initial_scale = 0.5 + scale_step
     cfg.events["order_probe"] = EventTermCfg(mode="step", func=_advance_marker)
     cfg.rewards["order_probe"] = RewardTermCfg(func=_order_reward, weight=1.0)
+    cfg.reward_groups["lower_body"].append("order_probe")
 
     # The observation manager evaluates terms while determining their shapes.
     class TestEnv(RplEnv):
@@ -194,6 +195,14 @@ def check_rollout(device, *, distill=False):
         torch.testing.assert_close(reward, terms.sum(dim=1))
         for name, indices in env._reward_groups.items():
             torch.testing.assert_close(streams[name], terms[:, indices].sum(dim=1))
+        completed = extras["rpl_reward_episodes"]
+        assert completed.weighted.shape[0] == 1
+        probe = completed.terms.index("order_probe")
+        expected_raw = 1.0 / env.max_episode_length_s
+        torch.testing.assert_close(completed.raw[:, probe], reward.new_tensor([expected_raw]))
+        torch.testing.assert_close(completed.weighted[:, probe], reward.new_tensor([expected_raw * env.step_dt]))
+        torch.testing.assert_close(extras["to_log"]["terrain_level"], before.float().mean())
+        torch.testing.assert_close(extras["to_log"]["command_height_scale"], reward.new_tensor(height_scale))
         final_actor = extras["final_observations"]["actor_state_obs"].reshape(22, 5, 115)
         torch.testing.assert_close(final_actor[0, -1, -14:], terminal_pos[0] * 0.5)
         torch.testing.assert_close(final_actor[0, -2], previous_frame[0])
@@ -233,8 +242,10 @@ def check_rollout(device, *, distill=False):
         if not distill:
             penalty = env.rpl_reward_penalty_scale
             domain_rand = env.rpl_domain_rand_scale
-        _, _, terminated, timeout, _ = env.step(action)
+        _, _, terminated, timeout, extras = env.step(action)
         assert not (terminated | timeout).any()
+        assert "rpl_reward_episodes" not in extras
+        torch.testing.assert_close(extras["to_log"]["max_terrain_level"], terrain.terrain_levels.float().mean())
         terrain_rewards = env.reward_manager.term_rewards
         progress_index = env.reward_manager.active_terms.index("terrain_progress")
         levels = terrain.terrain_levels.float()
@@ -283,9 +294,20 @@ def check_rollout(device, *, distill=False):
         )
         assert (terrain.terrain_levels[running] <= previous_level[running]).all()
         assert torch.isfinite(warmup["actor_state_obs"]).all()
+
+        def nonfinite_reward(env):
+            values = torch.zeros(env.num_envs, device=env.device)
+            values[:3] = values.new_tensor([torch.nan, torch.inf, -torch.inf])
+            return values
+
+        env.reward_manager.get_term_cfg("order_probe").func = nonfinite_reward
+        _, reward, _, _, extras = env.step(action)
+        for values in (reward, extras["rewards_ma"]["lower_body"]):
+            assert values[0].isnan() and values[1].isposinf() and values[2].isneginf()
+        assert torch.isfinite(extras["rewards_ma"]["upper_body"]).all()
     finally:
         env.close()
-    print(f"{device}: ACCAD interpolation, spawn, rollout resets, and curriculum cadence passed")
+    print(f"{device}: ACCAD, rollout resets, curriculum diagnostics, and reward streams passed")
 
 
 if __name__ == "__main__":

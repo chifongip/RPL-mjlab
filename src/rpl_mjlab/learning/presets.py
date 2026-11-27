@@ -39,9 +39,10 @@ def make_ppo_config(settings: dict) -> PPOMAConfig:
     module_configs = {name: make_module_config(module) for name, module in settings["module_dict"].items()}
     return PPOMAConfig(
         module_dict=PPOMultiModuleDictConfig(**module_configs),
+        log_raw_episode=settings.get("log_raw_episode", False),
         **{
             field.name: settings[field.name]
             for field in fields(PPOMAConfig)
-            if field.name != "module_dict"
+            if field.name not in ("module_dict", "log_raw_episode")
         },
     )

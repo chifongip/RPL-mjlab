@@ -29,10 +29,13 @@ def main() -> None:
     parser.add_argument("--seed", type=int)
     parser.add_argument("--output", type=Path, help="New output directory")
     parser.add_argument("--resume", type=Path, help="Local PPO-MA .pt checkpoint")
+    parser.add_argument("--log-raw-episode", action="store_true", help="Log unweighted episode rewards")
     args = parser.parse_args()
 
     preset = EXPERTS[args.profile]
     settings = expert_algorithm_settings()
+    if args.log_raw_episode:
+        settings["log_raw_episode"] = True
     if args.iterations is not None:
         settings["num_learning_iterations"] = args.iterations
     if settings["num_learning_iterations"] < 1:

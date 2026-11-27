@@ -35,6 +35,8 @@ Select the expert you want to train. The commands use the released world counts 
 
 Each run writes a config, TensorBoard events, and matching `.pt` and `.onnx` files. The first checkpoint has index 0. The final checkpoint of a fresh 50,000-iteration run is `model_49999.pt`. To resume, pass `--resume path/to/model_NNNNN.pt`, choose a new output directory, and set `--iterations` to the number of additional updates. [Resume behavior](PHASE_3_VALIDATION.md#source-behavior)
 
+TensorBoard records weighted episode rewards, terrain levels, and curriculum scales. Pass `--log-raw-episode` to include unweighted episode rewards.
+
 ## Play
 
 Load the `.pt` file. The default MJLab Viser viewer prints its loopback URL, typically `http://127.0.0.1:8080`. Use `--viewer native` for the desktop MuJoCo viewer or `--headless` for a rollout with an exact step limit and metrics by terrain route.

@@ -32,7 +32,7 @@ Local and server smoke tests are complete, including headless MuJoCo checks with
 | Document | Contents |
 | --- | --- |
 | [Migration plan](MIGRATION_PLAN.md) | Progress, pinned revisions, and post-training acceptance. |
-| [Migration code review](docs/MIGRATION_CODE_REVIEW.md) | Source comparisons, training replay results, and open parity findings. |
+| [Migration code review](docs/MIGRATION_CODE_REVIEW.md) | Source comparisons, training replay results, and follow-up fixes. |
 | [Baseline validation](docs/BASELINE_VALIDATION.md) | UV smoke runs, IsaacGym references, and G1 model and controller checks. |
 | [Phase 2 validation](docs/PHASE_2_VALIDATION.md) | Task parity results, reproducible checks, and the PPO-MA adapter contract. |
 | [Phase 3 validation](docs/PHASE_3_VALIDATION.md) | PPO-MA parity, training smoke tests, checkpoints, and ONNX. |

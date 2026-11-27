@@ -107,6 +107,9 @@ class RplJointControl(ActionTerm):
     def get_prev_dof_vel(self):
         return self._prev_dof_vel
 
+    def action_clip_fraction(self):
+        return (self.clipped_actions.abs() == G1["action_clip"]).float().mean()
+
     def reset(self, env_ids: torch.Tensor | slice | None = None) -> None:
         if env_ids is None:
             env_ids = slice(None)
