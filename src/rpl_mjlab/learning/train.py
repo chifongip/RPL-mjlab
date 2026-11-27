@@ -6,12 +6,12 @@ import argparse
 import json
 import logging
 import os
-from datetime import datetime
 from pathlib import Path
 
 import torch
 import torch.distributed as dist
 
+from rpl_mjlab.learning.artifacts import create_run_directory
 from rpl_mjlab.learning.environment import ExpertEnv, make_expert_task_cfg
 from rpl_mjlab.learning.ppo_ma import PPOMultiActorCritic
 from rpl_mjlab.learning.presets import EXPERTS, expert_algorithm_settings, make_ppo_config
@@ -27,7 +27,7 @@ def main() -> None:
     parser.add_argument("--num-envs", type=int, help="Total worlds across ranks (default is the released preset)")
     parser.add_argument("--iterations", type=int, help="Updates to run (default is the released preset)")
     parser.add_argument("--seed", type=int)
-    parser.add_argument("--output", type=Path, help="New output directory")
+    parser.add_argument("--output", type=Path, help="Parent directory for timestamped runs")
     parser.add_argument("--resume", type=Path, help="Local PPO-MA .pt checkpoint")
     parser.add_argument("--log-raw-episode", action="store_true", help="Log unweighted episode rewards")
     args = parser.parse_args()
@@ -94,13 +94,11 @@ def _train(args, preset, settings, device, seed, rank, world_size, num_envs, tot
         },
         "algo": {"config": settings},
     }
-    output = args.output
+    output = None
     # Only rank zero writes artifacts or creates a run directory.
     if rank == 0:
-        if output is None:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-            output = Path("logs") / "ppo_ma" / args.profile / timestamp
-        output.mkdir(parents=True, exist_ok=False)
+        root = args.output or Path("logs/ppo_ma") / args.profile
+        output = create_run_directory(root, preset["name"])
         (output / "config.json").write_text(json.dumps(metadata, indent=2) + "\n")
         logger.info(
             "%s | %d worlds/rank x %d ranks | %d rollout steps | %d iterations | %s",

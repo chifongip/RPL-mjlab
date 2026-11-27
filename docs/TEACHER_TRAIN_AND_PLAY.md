@@ -14,13 +14,15 @@ Run these commands from `RPL-mjlab` with the pinned `mjlab` checkout next to it.
 Start with a two-iteration stones run to verify device access, training, and checkpoint creation on the server.
 
 ```bash
+mkdir -p logs
+smoke=$(mktemp -d logs/teacher-smoke.XXXXXX)
 ./mjlab-env.sh run python -m rpl_mjlab.learning.train stones \
-  --device cuda:0 --num-envs 8 --iterations 2 --output logs/teacher-smoke-stones
+  --device cuda:0 --num-envs 8 --iterations 2 --output "$smoke"
 ./mjlab-env.sh run python -m rpl_mjlab.learning.play stones \
-  logs/teacher-smoke-stones/model_00001.pt --device cuda:0 --headless --num-envs 2 --steps 64
+  "$smoke"/*/model_00001.pt --device cuda:0 --headless --num-envs 2 --steps 64
 ```
 
-Select the expert you want to train. The commands use the released world counts and 50,000 iterations. The stones and stairs examples use four visible GPUs with 4,096 worlds each. The slopes example uses one GPU with 4,096 worlds. `--num-envs` is the total across ranks. Use a new output directory. The server smoke tests used four ranks for each profile. [Released expert presets](../../RPL/rpl_training/config_values/experiment.py) · [Server results](PHASE_5_SERVER_VALIDATION.md)
+Select the expert you want to train. The commands use the released world counts and 50,000 iterations. The stones and stairs examples use four visible GPUs with 4,096 worlds each. The slopes example uses one GPU with 4,096 worlds. `--num-envs` is the total across ranks. The server smoke tests used four ranks for each profile. [Released expert presets](../../RPL/rpl_training/config_values/experiment.py) · [Server results](PHASE_5_SERVER_VALIDATION.md)
 
 ```bash
 ./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 \
@@ -33,7 +35,7 @@ Select the expert you want to train. The commands use the released world counts 
   --device cuda:0 --output logs/teachers/slopes
 ```
 
-Each run writes a config, TensorBoard events, and matching `.pt` and `.onnx` files. The first checkpoint has index 0. The final checkpoint of a fresh 50,000-iteration run is `model_49999.pt`. To resume, pass `--resume path/to/model_NNNNN.pt`, choose a new output directory, and set `--iterations` to the number of additional updates. [Resume behavior](PHASE_3_VALIDATION.md#source-behavior)
+The trainer prints its UTC-prefixed directory and writes the run config, TensorBoard events, and matching `.pt` and `.onnx` files there. `--output` selects the parent and defaults to `logs/ppo_ma/<profile>`. The first checkpoint has index 0. A fresh 50,000-iteration run ends at `model_49999.pt`. To resume, pass the checkpoint's full path to `--resume` and set `--iterations` to the number of additional updates. The resume job creates its own run directory under the selected parent. [Resume behavior](PHASE_3_VALIDATION.md#source-behavior)
 
 TensorBoard records weighted episode rewards, terrain levels, and curriculum scales. Pass `--log-raw-episode` to include unweighted episode rewards.
 
@@ -42,17 +44,20 @@ TensorBoard records weighted episode rewards, terrain levels, and curriculum sca
 Load the `.pt` file. The default MJLab Viser viewer prints its loopback URL, typically `http://127.0.0.1:8080`. Use `--viewer native` for the desktop MuJoCo viewer or `--headless` for a rollout with an exact step limit and metrics by terrain route.
 
 ```bash
+stones_run=/absolute/path/to/stones-run-directory
+stairs_run=/absolute/path/to/stairs-run-directory
+
 # Watch a learned stones teacher stand.
 ./mjlab-env.sh run python -m rpl_mjlab.learning.play stones \
-  logs/teachers/stones/model_49999.pt --level 0 --forward-mps 0
+  "$stones_run/model_49999.pt" --level 0 --forward-mps 0
 
 # Watch a learned stairs teacher walk on the descent route.
 ./mjlab-env.sh run python -m rpl_mjlab.learning.play stairs \
-  logs/teachers/stairs/model_49999.pt --route stairs_down --level 2 --forward-mps 0.5
+  "$stairs_run/model_49999.pt" --route stairs_down --level 2 --forward-mps 0.5
 
 # Exercise both stair directions with sampled training commands.
 ./mjlab-env.sh run python -m rpl_mjlab.learning.play stairs \
-  logs/teachers/stairs/model_49999.pt --device cuda:0 --headless --steps 1000 --seed 7
+  "$stairs_run/model_49999.pt" --device cuda:0 --headless --steps 1000 --seed 7
 ```
 
 Omit `--forward-mps` to sample locomotion commands as in training. Set it to zero for standing or a speed in the preset range for a fixed sagittal walking command. The fixed command is a playback diagnostic with zero yaw and lateral commands. The task still uses its ACCAD arm targets and perturbations. Set `--route` to choose a terrain direction and `--level` to hold the row fixed across resets. A headless run without a route starts one world per terrain column by default and reports early terminations, timeouts, forward velocity error, and both mean step rewards. For checkpoint comparisons, hold the world count, seed, route, level, and playback options fixed.

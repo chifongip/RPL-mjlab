@@ -23,7 +23,7 @@ The local evidence is under `artifacts/reference/phase5-server/`. It includes th
 
 ## Reproduce the training smoke tests
 
-Run from the repository root in the installed CUDA UV environment. Select the four available GPUs and use a fresh output directory.
+Run from the repository root in the installed CUDA UV environment. Select the four available GPUs. Each smoke launch creates a timestamped child under its `--output` parent.
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
@@ -49,8 +49,8 @@ done
   -m rpl_mjlab.learning.distill --device cuda --num-envs 8192 --iterations 1 --output "$out/distill"
 ./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 \
   -m rpl_mjlab.learning.train stones --device cuda --num-envs 16384 --iterations 1 \
-  --resume "$out/stones/model_00000.pt" --output "$out/stones-resume"
+  --resume "$out/stones"/*/model_00000.pt --output "$out/stones-resume"
 ./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 \
   -m rpl_mjlab.learning.distill --device cuda --num-envs 8192 --iterations 1 \
-  --resume "$out/distill/model_00000.pt" --output "$out/distill-resume"
+  --resume "$out/distill"/*/model_00000.pt --output "$out/distill-resume"
 ```

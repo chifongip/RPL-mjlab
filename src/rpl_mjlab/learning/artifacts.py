@@ -1,6 +1,8 @@
-"""Save source-compatible PPO-MA weights and the two-input expert policy."""
+"""Create training run directories and save source-compatible policy artifacts."""
 
 import json
+from datetime import datetime, timezone
+from itertools import count
 from pathlib import Path
 
 import onnx
@@ -10,6 +12,21 @@ from torch import nn
 from rpl_mjlab.assets import ASSET_ROOT
 from rpl_mjlab.learning.presets import EXPERTS
 from rpl_mjlab.robots.g1.config import G1, JOINT_NAMES
+
+
+def create_run_directory(root: Path, training_name: str) -> Path:
+    """Reserve a UTC-prefixed run directory, including when launches share a timestamp."""
+    root.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    stem = f"{timestamp}-{training_name}-locomotion"
+    for index in count(1):
+        name = stem if index == 1 else f"{stem}-{index:02d}"
+        path = root / name
+        try:
+            path.mkdir()
+        except FileExistsError:
+            continue
+        return path
 
 
 class DecoupledActorOnnx(nn.Module):

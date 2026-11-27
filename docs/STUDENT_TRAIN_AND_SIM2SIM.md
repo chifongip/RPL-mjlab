@@ -4,32 +4,38 @@ Train the student in `RPL-mjlab` and load its ONNX export in the pinned `RPL/rpl
 
 ## Distill in MJLab
 
-Run from `RPL-mjlab` with the local UV environment. The smoke command uses the bundled teachers. Twenty worlds cover all four routes. Use a new output directory for each run. [UV setup](../README.md#local-setup)
+Run from `RPL-mjlab` with the local UV environment. The smoke command uses the bundled teachers. Twenty worlds cover all four routes. `--output` selects the parent for UTC-prefixed run directories and defaults to `logs/dagger_ma`. [UV setup](../README.md#local-setup)
 
 ```bash
+mkdir -p logs
+smoke=$(mktemp -d logs/distill-smoke.XXXXXX)
 ./mjlab-env.sh run python -m rpl_mjlab.learning.distill \
-  --device cuda:0 --num-envs 20 --iterations 2 --output logs/distill-smoke
+  --device cuda:0 --num-envs 20 --iterations 2 --output "$smoke"
 ```
 
 The full preset uses 8,192 total worlds and 20,000 iterations. The example uses the four-GPU server and the final `.pt` from each fresh teacher run. Both stair routes use the checkpoint from the directional stairs preset. Use `--nproc-per-node=8` on an eight-GPU host for the released allocation of 1,024 worlds per rank. [Server smoke results](PHASE_5_SERVER_VALIDATION.md)
 
 ```bash
+stones_checkpoint=/absolute/path/to/stones-run-directory/model_49999.pt
+slopes_checkpoint=/absolute/path/to/slopes-run-directory/model_49999.pt
+stairs_checkpoint=/absolute/path/to/stairs-run-directory/model_49999.pt
+
 ./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 \
   -m rpl_mjlab.learning.distill --device cuda --output logs/students/released \
-  --teacher stepping_stones_columns=logs/teachers/stones/model_49999.pt \
-  --teacher slopes=logs/teachers/slopes/model_49999.pt \
-  --teacher stairs_up=logs/teachers/stairs/model_49999.pt \
-  --teacher stairs_down=logs/teachers/stairs/model_49999.pt
+  --teacher stepping_stones_columns="$stones_checkpoint" \
+  --teacher slopes="$slopes_checkpoint" \
+  --teacher stairs_up="$stairs_checkpoint" \
+  --teacher stairs_down="$stairs_checkpoint"
 ```
 
-Omit teacher overrides to use the bundled checkpoints. Use `--teacher-root` with a release-layout checkpoint tree, or set individual `--teacher ROUTE=PATH` overrides. A route can also use `wandb://ENTITY/PROJECT/RUN/FILE.pt` with configured W&B credentials. The runner saves matching student `.pt` and `.onnx` files. Resume from the `.pt` file. A fresh full run writes `model_19999.onnx` for sim2sim. [Checkpoint and schedule behavior](PHASE_4_VALIDATION.md#source-contract)
+Omit teacher overrides to use the bundled checkpoints. Use `--teacher-root` with a release-layout checkpoint tree, or set individual `--teacher ROUTE=PATH` overrides. A route can also use `wandb://ENTITY/PROJECT/RUN/FILE.pt` with configured W&B credentials. The runner prints the run directory and saves matching student `.pt` and `.onnx` files there. Resume from the `.pt` file. A fresh full run writes `model_19999.onnx` for sim2sim. [Checkpoint and schedule behavior](PHASE_4_VALIDATION.md#source-contract)
 
 TensorBoard records weighted episode rewards, terrain levels, and curriculum scales. Pass `--log-raw-episode` to include unweighted episode rewards.
 
 ```bash
 ./mjlab-env.sh run python -m rpl_mjlab.learning.distill \
   --device cuda:0 --num-envs 20 --iterations 1 \
-  --resume logs/distill-smoke/model_00001.pt --output logs/distill-resume
+  --resume "$smoke"/*/model_00001.pt --output logs/distill-resume
 ```
 
 ## End-to-end test in the original RPL application

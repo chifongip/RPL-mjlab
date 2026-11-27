@@ -25,6 +25,8 @@ The wrapper also supports `sync cu126` and `sync cpu`. Use `--device cpu` for th
 | Distill the DAgger-MA student | MJLab | Student `.pt` for resume and `.onnx` for playback | [Distill the student](docs/STUDENT_TRAIN_AND_SIM2SIM.md#distill-in-mjlab) |
 | Test the trained student end to end | Original `RPL/rpl_sim2sim` | Student `.onnx` | [End-to-end test](docs/STUDENT_TRAIN_AND_SIM2SIM.md#end-to-end-test-in-the-original-rpl-application) |
 
+Both trainers print the run directory at startup. Each run creates a `YYYYMMDD_HHMMSS-<preset>-locomotion` directory in UTC under the `--output` parent. Runs that start in the same second get distinct directories.
+
 Local and server smoke tests are complete, including headless MuJoCo checks with the released students. Full training and the end-to-end test with a newly trained student are pending. [Headless results](docs/PHASE_5_VALIDATION.md) · [Four-GPU results](docs/PHASE_5_SERVER_VALIDATION.md)
 
 ## Validation and references

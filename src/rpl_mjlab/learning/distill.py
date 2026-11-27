@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
 import json
 import logging
 import os
@@ -13,11 +12,14 @@ import torch
 import torch.distributed as dist
 
 from rpl_mjlab.assets import ASSET_ROOT
+from rpl_mjlab.learning.artifacts import create_run_directory
 from rpl_mjlab.learning.dagger_ma import DAggerMultiActorMoE
 from rpl_mjlab.learning.distill_config import distillation_settings, make_distill_task_cfg
 from rpl_mjlab.learning.environment import ExpertEnv
 from rpl_mjlab.learning.teachers import resolve_teacher_paths
 from rpl_mjlab.tasks.environment import RplEnv
+
+logger = logging.getLogger(__name__)
 
 
 def main() -> None:
@@ -26,7 +28,7 @@ def main() -> None:
     parser.add_argument("--num-envs", type=int, help="Total worlds across all ranks")
     parser.add_argument("--iterations", type=int, help="Additional DAgger iterations")
     parser.add_argument("--seed", type=int)
-    parser.add_argument("--output", type=Path, help="New output directory")
+    parser.add_argument("--output", type=Path, help="Parent directory for timestamped runs")
     parser.add_argument("--resume", type=Path, help="DAgger-MA student checkpoint")
     parser.add_argument("--log-raw-episode", action="store_true", help="Log unweighted episode rewards")
     parser.add_argument("--teacher-root", type=Path, help="Teacher checkpoint tree, default is bundled assets")
@@ -86,8 +88,8 @@ def _run(args, preset, overrides, total, worlds, seed, device, rank, world_size)
     packet = [None]
     output = None
     if rank == 0:
-        output = args.output or Path("logs/dagger_ma") / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        output.mkdir(parents=True, exist_ok=False)
+        output = create_run_directory(args.output or Path("logs/dagger_ma"), preset["training"]["name"])
+        logger.info("Writing training artifacts to %s", output)
         root = args.teacher_root or ASSET_ROOT / preset["algo"]["ckpt_teacher"]
         paths = resolve_teacher_paths(root, preset["routes"], overrides, output / "teacher_cache")
         packet[0] = {route: str(path.resolve()) for route, path in paths.items()}

@@ -44,25 +44,27 @@ The workspace stores smoke logs and the reference fixture under `artifacts/refer
 
 ## Reproduce
 
-Run from `RPL-mjlab` after syncing the local UV environment. Each `--output` path identifies a new run directory.
+Run from `RPL-mjlab` after syncing the local UV environment. Each `--output` path is a parent directory. This example starts with a fresh parent for the smoke matrix so the checkpoint glob selects a single run.
 
 ```bash
+mkdir -p logs
+out=$(mktemp -d logs/phase3-smoke.XXXXXX)
 ./mjlab-env.sh run python -m rpl_mjlab.learning.train stones \
-  --device cuda --num-envs 8 --iterations 2 --output logs/smoke-stones
+  --device cuda --num-envs 8 --iterations 2 --output "$out/stones"
 for profile in stairs slopes; do
   ./mjlab-env.sh run python -m rpl_mjlab.learning.train "$profile" \
-    --device cuda --num-envs 20 --iterations 2 --output "logs/smoke-$profile"
+    --device cuda --num-envs 20 --iterations 2 --output "$out/$profile"
 done
 ./mjlab-env.sh run python -m rpl_mjlab.learning.train stones \
   --device cuda --num-envs 8 --iterations 1 \
-  --resume logs/smoke-stones/model_00001.pt --output logs/smoke-resume
+  --resume "$out/stones"/*/model_00001.pt --output "$out/stones-resume"
 ./mjlab-env.sh run python -m rpl_mjlab.learning.train stones \
-  --device cuda --num-envs 8 --iterations 1 --output logs/smoke-release-resume \
+  --device cuda --num-envs 8 --iterations 1 --output "$out/release-resume" \
   --resume src/rpl_mjlab/assets/models/stepping_stones_columns/20261016_223716/model_74998.pt
 OMP_NUM_THREADS=2 ./mjlab-env.sh run python -m rpl_mjlab.learning.train stones \
-  --device cpu --num-envs 4 --iterations 1 --output logs/smoke-cpu
+  --device cpu --num-envs 4 --iterations 1 --output "$out/cpu"
 GLOO_SOCKET_IFNAME=lo OMP_NUM_THREADS=2 ./mjlab-env.sh run torchrun --standalone --nproc-per-node=2 \
-  -m rpl_mjlab.learning.train stairs --device cpu --num-envs 4 --iterations 1 --output logs/smoke-two-rank
+  -m rpl_mjlab.learning.train stairs --device cpu --num-envs 4 --iterations 1 --output "$out/two-rank"
 ```
 
 Use the Holosoma reference environment from Phase 0 to capture the fixed-batch fixture. The resolved expert config comes from `scripts/capture_reference.py`. The target comparison uses the local UV environment. [Reference capture setup](BASELINE_VALIDATION.md#regenerate-reference-fixtures)

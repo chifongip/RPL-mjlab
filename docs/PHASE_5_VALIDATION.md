@@ -91,7 +91,7 @@ OMP_NUM_THREADS=2 ./mjlab-env.sh run python -m rpl_mjlab.learning.distill \
 ./mjlab-env.sh run python -B scripts/check_release_exports.py \
   "$out/mjlab-teacher-seed1-observations.npz" --onnx-python "$inference_python" \
   --reexport "$out/holosoma-port-reexport.onnx" \
-  --checkpoint "$out/student-smoke/model_00000.pt" \
+  --checkpoint "$out/student-smoke"/*/model_00000.pt \
   --output "$out/exports.json"
 
 for policy in holosoma original; do
