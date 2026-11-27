@@ -1,10 +1,10 @@
 # RPL-MJLab
 
-This repository ports the released Unitree G1 RPL training workflow from IsaacGym to local MJLab. It trains PPO-MA experts for stones, stairs, and slopes and distills them into a DAgger-MA depth student with bundled assets and the **Simplified** terrain implementation. Local validation covers training smoke tests, released teachers and students, and standalone student playback. Full training runs on the GPU server. [Migration plan](MIGRATION_PLAN.md) · [Released-model results](docs/PHASE_5_VALIDATION.md)
+This repository ports Unitree G1 RPL training from IsaacGym to local MJLab. Train PPO-MA teachers on the **Simplified** stones, slopes, and stairs, then distill a DAgger-MA depth student. The original `RPL/rpl_sim2sim` application is the end-to-end test for the trained student's ONNX export. [Migration plan](MIGRATION_PLAN.md)
 
 ## Local setup
 
-Place the pinned `mjlab` checkout beside `RPL-mjlab`. The wrapper uses the local MJLab lockfile and creates `RPL-mjlab/.venv`. The pinned `RPL` checkout and its Holosoma submodule are used for reference runs. [Pinned revisions](MIGRATION_PLAN.md#pinned-references)
+Place the pinned `mjlab` checkout beside `RPL-mjlab`. The wrapper uses its lockfile and creates `RPL-mjlab/.venv`. Keep the pinned `RPL` checkout and its Holosoma submodule alongside it for reference runs and the original sim2sim application. [Pinned revisions](MIGRATION_PLAN.md#pinned-references)
 
 Run from `RPL-mjlab`.
 
@@ -16,44 +16,27 @@ Run from `RPL-mjlab`.
 
 The wrapper also supports `sync cu126` and `sync cpu`. Use `--device cpu` for the CPU test. Run `./mjlab-env.sh run list-envs --keyword RPL` to list the registered control-validation tasks. Full RPL task rollouts use `RplEnv` with `make_loco_manip_cfg`. [Control tasks](src/rpl_mjlab/tasks/simplified_control.py) · [RPL task factory](src/rpl_mjlab/tasks/loco_manip.py) · [Phase 2 checks](docs/PHASE_2_VALIDATION.md)
 
-## Train a PPO-MA expert
+## Training and playback
 
-Run a two-iteration CUDA smoke test or start a server job from the same entry point.
+| Step | Where it runs | Checkpoint or export | Guide |
+| --- | --- | --- | --- |
+| Train PPO-MA teachers | MJLab | Teacher `.pt` for each terrain preset | [Train teachers](docs/TEACHER_TRAIN_AND_PLAY.md#train) |
+| Play the trained teachers | MJLab viewer or headless | Teacher `.pt` | [Play teachers](docs/TEACHER_TRAIN_AND_PLAY.md#play) |
+| Distill the DAgger-MA student | MJLab | Student `.pt` for resume and `.onnx` for playback | [Distill the student](docs/STUDENT_TRAIN_AND_SIM2SIM.md#distill-in-mjlab) |
+| Test the trained student end to end | Original `RPL/rpl_sim2sim` | Student `.onnx` | [End-to-end test](docs/STUDENT_TRAIN_AND_SIM2SIM.md#end-to-end-test-in-the-original-rpl-application) |
 
-```bash
-./mjlab-env.sh run python -m rpl_mjlab.learning.train stones --device cuda --num-envs 8 --iterations 2
-./mjlab-env.sh run torchrun --standalone --nproc-per-node=4 -m rpl_mjlab.learning.train stones --device cuda
-```
+Local and server smoke tests are complete, including headless MuJoCo checks with the released students. Full training and the end-to-end test with a newly trained student are pending. [Headless results](docs/PHASE_5_VALIDATION.md) · [Four-GPU results](docs/PHASE_5_SERVER_VALIDATION.md)
 
-Choose `stones`, `stairs`, or `slopes`. The released defaults are 16,384 total worlds for stones and stairs and 4,096 for slopes, with 24 steps per rollout and 50,000 iterations. `--num-envs` sets the total across ranks and `--iterations` sets the number of updates for this invocation. Pass `--resume path/to/model_00001.pt` to restore the actors, critics, optimizers, and curriculum fields. The entry point writes a resolved configuration, TensorBoard events, checkpoints, and ONNX policies under `logs/ppo_ma/` by default. [Smoke results and exact resume behavior](docs/PHASE_3_VALIDATION.md)
-
-## Play a trained teacher in MJLab
-
-Load a `.pt` checkpoint in the browser viewer, or add `--headless --steps 1000` to report metrics by terrain route. Use `--forward-mps 0` to test standing and `--route stairs_down` to select the stair descent on the stairs profile. [Training and playback commands for all three teachers](docs/TEACHER_TRAIN_AND_PLAY.md)
-
-```bash
-./mjlab-env.sh run python -m rpl_mjlab.learning.play stones logs/teachers/stones/model_49999.pt --forward-mps 0.5
-```
-
-## Distill the depth student
-
-Run a smoke test with the bundled teachers. The 20 worlds cover all four routes. Omit the overrides for the released training size and schedule. [Full training, resume, and teacher overrides](docs/PHASE_4_VALIDATION.md#run)
-
-```bash
-./mjlab-env.sh run python -m rpl_mjlab.learning.distill --device cuda:0 --num-envs 20 --iterations 2
-```
-
-## Documentation
+## Validation and references
 
 | Document | Contents |
 | --- | --- |
-| [Migration plan](MIGRATION_PLAN.md) | Completed stages, pinned revisions, and final acceptance criteria. |
+| [Migration plan](MIGRATION_PLAN.md) | Progress, pinned revisions, and post-training acceptance. |
 | [Baseline validation](docs/BASELINE_VALIDATION.md) | UV smoke runs, IsaacGym references, and G1 model and controller checks. |
 | [Phase 2 validation](docs/PHASE_2_VALIDATION.md) | Task parity results, reproducible checks, and the PPO-MA adapter contract. |
 | [Phase 3 validation](docs/PHASE_3_VALIDATION.md) | PPO-MA parity, training smoke tests, checkpoints, and ONNX. |
-| [Teacher train and play](docs/TEACHER_TRAIN_AND_PLAY.md) | Server training commands and interactive or headless checkpoint playback in MJLab. |
-| [Phase 4 validation](docs/PHASE_4_VALIDATION.md) | Depth and DAgger parity, distillation commands, teacher overrides, and checkpoint resume. |
-| [Phase 5 validation](docs/PHASE_5_VALIDATION.md) | Released models, matched IsaacGym and MJLab rollouts, and standalone MuJoCo results. |
+| [Phase 4 validation](docs/PHASE_4_VALIDATION.md) | Depth and DAgger parity, teacher routing, and checkpoint resume behavior. |
+| [Phase 5 validation](docs/PHASE_5_VALIDATION.md) | Released models, matched IsaacGym and MJLab rollouts, and headless MuJoCo results. |
 | [GPU server validation](docs/PHASE_5_SERVER_VALIDATION.md) | Released-size four-GPU smoke tests, checkpoint resume, memory, and throughput. |
 | [Simulator differences](docs/SIMULATOR_BACKEND_DIFFERENCES.md) | Active terrain, velocity limits, contact, friction, and force mapping. |
 | [Paper and source differences](docs/PAPER_SOURCE_DIFFERENCES.md) | Released behaviors that govern the port. |

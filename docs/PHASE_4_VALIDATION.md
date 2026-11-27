@@ -29,25 +29,13 @@ The checkpoint stores both actor and optimizer states and the environment episod
 | Teacher lookup | The bundled checkpoint tree and a W&B file override with a mocked download passed. A separate 20-world CUDA update used a newly trained MJLab stones checkpoint alongside the three remaining bundled routes. |
 | Regression | All 15 released depth tests passed in Holosoma. The Phase 3 fixed-batch PPO-MA parity check passed again after restoring the shared module definitions. |
 
-The reference depth fixture compared the same geometry in both implementations. The full MJLab rollout uses the approved Simplified surfaces, whose contacts and rendered terrain differ from the original rough atlas. The CUDA tests used the local RTX 4090 Laptop GPU. Phase 5 tested the official students in standalone MuJoCo and measured distillation at 8,192 worlds across four NCCL ranks. Full training and evaluation of the resulting student remain separate jobs. [Terrain and simulator differences](SIMULATOR_BACKEND_DIFFERENCES.md) · [Local Phase 5 results](PHASE_5_VALIDATION.md) · [GPU server results](PHASE_5_SERVER_VALIDATION.md)
+The reference depth fixture compared the same geometry in both implementations. The full MJLab rollout uses the approved Simplified surfaces, whose contacts and rendered terrain differ from the original rough atlas. The CUDA tests used the local RTX 4090 Laptop GPU. Phase 5 tested the official students in the headless MuJoCo course and measured distillation at 8,192 worlds across four NCCL ranks. [Terrain and simulator differences](SIMULATOR_BACKEND_DIFFERENCES.md) · [Local Phase 5 results](PHASE_5_VALIDATION.md) · [GPU server results](PHASE_5_SERVER_VALIDATION.md)
 
 ## Run
 
-Use the pinned local UV environment. Omit the teacher options to load the bundled checkpoints. `--teacher-root` accepts a release-layout tree. Repeat `--teacher ROUTE=PATH` to replace specific teachers. A route override can also point to `wandb://ENTITY/PROJECT/RUN/FILE.pt`; the download uses configured W&B credentials. Use a new output directory for each run.
+Use the student guide for smoke tests, full distillation, teacher overrides, resume, and the post-training end-to-end sim2sim test. [Student training and sim2sim guide](STUDENT_TRAIN_AND_SIM2SIM.md)
 
-```bash
-./mjlab-env.sh run python -m rpl_mjlab.learning.distill \
-  --device cuda:0 --num-envs 20 --iterations 2 --output logs/distill-smoke
-
-./mjlab-env.sh run python -m rpl_mjlab.learning.distill \
-  --device cuda:0 --num-envs 20 --iterations 1 \
-  --resume logs/distill-smoke/model_00001.pt --output logs/distill-resume
-
-./mjlab-env.sh run torchrun --standalone --nproc-per-node=8 \
-  -m rpl_mjlab.learning.distill --device cuda --output logs/students/released
-```
-
-The full preset uses 8,192 worlds in total and 20,000 iterations. Evaluation of a finished student is part of Phase 5.
+## Reproduce parity fixtures
 
 To regenerate the reference fixtures, activate the pinned Holosoma environment described in the baseline guide. From the port root, run the capture commands with its Python. Run the check commands with the MJLab UV wrapper. The local workspace stores the fixtures and named validation logs under `artifacts/reference/phase4/`. [Reference environment](BASELINE_VALIDATION.md#regenerate-reference-fixtures)
 

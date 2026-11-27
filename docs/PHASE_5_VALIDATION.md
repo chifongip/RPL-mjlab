@@ -12,11 +12,13 @@ Both ONNX files accept 5,761 lower-body and 575 upper-body inputs, and their joi
 | Holosoma weights re-exported through the port's ONNX exporter | Identical actions to the official Holosoma ONNX on all 160 inputs. |
 | Official FALCON ONNX inference | Finite actions on all 160 inputs. ONNX Runtime and the ONNX reference interpreter agreed within 1.08e-6 on four checked frames. |
 | Fresh MJLab student checkpoint versus its ONNX on the same inputs | Maximum action error 9.69e-8. |
-| Released standalone MuJoCo course, Holosoma export | 250 control steps, 50 dual-camera captures, 1.94 m forward travel after standing, no fall. |
-| Released standalone MuJoCo course, FALCON export | 250 control steps, 50 dual-camera captures, 1.75 m forward travel after standing, no fall. |
-| Released standalone MuJoCo course, port re-export of the Holosoma weights | Identical base trajectory and forward travel to the released Holosoma ONNX in this run. |
+| Headless MuJoCo course, Holosoma export | 250 control steps, 50 dual-camera captures, 1.94 m forward travel after standing, no fall. |
+| Headless MuJoCo course, FALCON export | 250 control steps, 50 dual-camera captures, 1.75 m forward travel after standing, no fall. |
+| Headless MuJoCo course, port re-export of the Holosoma weights | Identical base trajectory and forward travel to the released Holosoma ONNX in this run. |
 
-The standalone run exercised the bundled physics scene, the release depth renderer and post-processing, observation packing, and PD control with scripted commands. A local pipe connected the scene harness to ONNX Runtime in the release inference environment. The four teacher actors were also verified on fixed inputs against Holosoma in Phase 4. [ONNX check](../scripts/check_release_exports.py) · [Standalone scene check](../scripts/check_release_sim2sim.py) · [Teacher parity](PHASE_4_VALIDATION.md#validation)
+The headless harness exercised the bundled physics scene, release depth renderer and post-processing, observation packing, and PD control with scripted commands. A local pipe connected the harness to ONNX Runtime. The four teacher actors were also checked against Holosoma on fixed inputs in Phase 4. [ONNX check](../scripts/check_release_exports.py) · [Headless scene check](../scripts/check_release_sim2sim.py) · [Teacher parity](PHASE_4_VALIDATION.md#validation)
+
+The end-to-end test of a fully trained MJLab student remains pending. It uses the original viewer and policy launchers, Unitree DDS, and shared-memory depth. [End-to-end procedure](STUDENT_TRAIN_AND_SIM2SIM.md#end-to-end-test-in-the-original-rpl-application)
 
 ## Matched closed-loop comparison
 
@@ -54,7 +56,7 @@ The live reward audit found that the distillation progress reward contributed 0.
 
 ## Training smoke tests
 
-The source passed 70 training tests and eight standalone policy and simulation tests. The current port passed the CPU task regressions and 245 fixed-state reward comparisons. It completed one CUDA iteration each of PPO-MA and DAgger-MA through the local UV installation of MJLab. The CUDA smoke runs used 20 worlds each, produced finite updates for both bodies, and saved resolved configurations, checkpoints, and ONNX policies. The server validation covers released-size memory, throughput, and four-rank NCCL. [PPO-MA commands](PHASE_3_VALIDATION.md#reproduce) · [DAgger-MA commands](PHASE_4_VALIDATION.md#run) · [GPU server validation](PHASE_5_SERVER_VALIDATION.md)
+The source passed 70 training tests and eight standalone policy and simulation tests. The current port passed the CPU task regressions and 245 fixed-state reward comparisons. It completed one CUDA iteration each of PPO-MA and DAgger-MA through the local UV installation of MJLab. The CUDA smoke runs used 20 worlds each, produced finite updates for both bodies, and saved resolved configurations, checkpoints, and ONNX policies. The server validation covers released-size memory, throughput, and four-rank NCCL. [PPO-MA commands](PHASE_3_VALIDATION.md#reproduce) · [DAgger-MA commands](STUDENT_TRAIN_AND_SIM2SIM.md#distill-in-mjlab) · [GPU server validation](PHASE_5_SERVER_VALIDATION.md)
 
 ## Reproduce
 

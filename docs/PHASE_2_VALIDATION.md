@@ -12,7 +12,7 @@ The reference was the pinned RPL and Holosoma checkout. The target was the local
 | Hand wrenches and friction | The hand COM Jacobian matched the IsaacGym fixture within 4.4e-6 on CPU and CUDA. The rollout verified the vertical force, its moment about the hand COM, wrench clearing on reset, and both tangential G1 contact coefficients. |
 | Reward equations | CPU and CUDA matched 245 weighted terms across four expert presets and distillation. The integrated runs verified the two body streams and step-duration scaling. Distillation checked terrain-only rays against the platform heights. |
 
-The fixed-input fixtures test the released numerical rules. The short rollouts exercise their integration with MJLab. The expert-mode integration test uses the mixed atlas to exercise every route in one run. The per-family settings are covered by the fixed-input fixtures. Training at the released world counts and policy quality are Phase 3 checks.
+The fixed-input fixtures test the released numerical rules and per-family settings. The expert-mode integration test uses the mixed atlas to exercise every route in one rollout. The GPU server smoke tests cover training at the released total world counts. [GPU server validation](PHASE_5_SERVER_VALIDATION.md)
 
 ## Pre-PPO review
 
