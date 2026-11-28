@@ -48,3 +48,16 @@ The RTX 6000 Ada server ran paired fresh benchmarks using `9a132b3` and the two 
 | Mixed DAgger, four GPUs | 8,192 | 5.711 | 5.704 | +0.1% |
 
 The DAgger difference was smaller than the variation between individual timed updates. The benchmark exercised the shared episode logger and the PPO-specific changes.
+
+### Learner forward passes
+
+PPO-MA reuses the differentiable actor mean for the symmetry loss with the released deterministic actors. The original policy-sampling call still advances the RNG, and configurations with stochastic activations or dropout retain the second forward. The DAgger-MA vision encoder uses only the last query in the final self-attention block during gradient-enabled training with zero dropout and last-token aggregation. All input tokens still contribute as keys and values. The full sequence path serves rollout, evaluation, export, and other aggregation modes. [PPO update](../src/rpl_mjlab/learning/ppo_ma.py) · [Vision encoder](../src/rpl_mjlab/_vendor/holosoma/ppo/vision_transformer.py)
+
+The pinned Holosoma replay passed all 20 minibatch updates per network. Maximum absolute parameter differences were `9.89e-7` for PPO and `3.63e-8` for DAgger. Direct checks compared loss values, gradients, PPO RNG state and learning rates, and the dropout and inference paths. The two-rank PPO non-finite-loss and gradient checks also passed. Both CUDA trainers ran from scratch and resumed older checkpoints, advancing those optimizer counters from 100 to 120. The resumed DAgger ONNX passed the headless original RPL sim2sim test with both depth cameras and loopback motor commands.
+
+The four RTX 6000 Ada GPUs ran six updates per trial with seed 1 and matched world counts. The baseline was `bf8f11e`. The server ran the two changed source files in an isolated copy. The timings average updates 2–5. Every run finished on four NCCL ranks, recorded 120 optimizer steps per network, and produced finite checkpoints and valid ONNX exports. [Benchmark summary](../artifacts/reference/server-learner-fastpaths.cBAHHQ/summary.json)
+
+| Workload | Total worlds | Rank-0 learner seconds before → after | Aggregate transitions/s before → after |
+| --- | ---: | ---: | ---: |
+| Stones PPO | 16,384 | 1.490 → 1.103 | 168,863 → 202,290 |
+| Mixed DAgger | 8,192 | 3.423 → 3.035 | 40,357 → 43,915 |

@@ -45,10 +45,15 @@ class SelfAttentionBlock(nn.Module):
             self.ffn = None
             self.norm2 = None
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, *, last_token_only: bool = False) -> torch.Tensor:
         normed_x = self.norm1(x)
+        query = normed_x
+        if last_token_only and self.self_attention.dropout == 0.0:
+            # Only the last query is consumed. Attention still sees every key and value.
+            query = normed_x[:, -1:]
+            x = x[:, -1:]
         attn_output, _ = self.self_attention(
-            normed_x, normed_x, normed_x, need_weights=False
+            query, normed_x, normed_x, need_weights=False
         )
         x = x + attn_output
 
@@ -249,8 +254,9 @@ class VisionTransformerEncoder(nn.Module):
 
         if self.attention_type == "self":
             combined = torch.cat([perception_x, obs], dim=1)  # [B, V+T, embed_dim]
-            for block in self.transformer_blocks:
-                combined = block(combined)
+            last_token_only = self.training and torch.is_grad_enabled() and self.aggregation_method == "last"
+            for index, block in enumerate(self.transformer_blocks, start=1):
+                combined = block(combined, last_token_only=last_token_only and index == len(self.transformer_blocks))
             x = combined
         elif self.attention_type == "cross":
             x = obs

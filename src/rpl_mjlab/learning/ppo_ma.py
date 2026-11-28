@@ -94,10 +94,20 @@ class PPOMultiActorCritic:
 
         self.actor_obs_keys: dict[str, list[str]] = {}
         self.critic_obs_keys: dict[str, list[str]] = {}
+        self._reuse_symmetry_actor_mean: dict[str, bool] = {}
         md = self.config.module_dict
+        deterministic_activations = ("ELU", "ReLU")
         for key in self.keys:
-            self.actor_obs_keys[key] = list(getattr(md, f"actor_{key}").input_dim)
+            actor_cfg = getattr(md, f"actor_{key}")
+            self.actor_obs_keys[key] = list(actor_cfg.input_dim)
             self.critic_obs_keys[key] = list(getattr(md, f"critic_{key}").input_dim)
+            layers = actor_cfg.layer_config
+            self._reuse_symmetry_actor_mean[key] = (
+                actor_cfg.type in ("MLP", "CNNEncoder")
+                and layers.dropout_prob == 0.0
+                and layers.activation in deterministic_activations
+                and (actor_cfg.type == "MLP" or layers.encoder_activation in deterministic_activations)
+            )
 
         self.actor_learning_rates: dict[str, float] = {k: self.config.actor_learning_rate for k in self.keys}
         self.critic_learning_rates: dict[str, float] = {k: self.config.critic_learning_rate for k in self.keys}
@@ -475,7 +485,8 @@ class PPOMultiActorCritic:
         actor.act({"actor_obs": actor_obs})
         value_batch = critic.evaluate({"critic_obs": critic_obs})
         actions_log_prob_batch = actor.get_actions_log_prob(actions_batch)
-        mu_batch = actor.action_mean[:original_batch_size]
+        action_mean = actor.action_mean
+        mu_batch = action_mean[:original_batch_size]
         sigma_batch = actor.action_std[:original_batch_size]
         entropy_batch = actor.entropy[:original_batch_size]
 
@@ -503,7 +514,12 @@ class PPOMultiActorCritic:
         symmetry_actor_loss = torch.tensor(0.0, device=self.device)
         symmetry_critic_loss = torch.tensor(0.0, device=self.device)
         if self.use_symmetry and (self.config.symmetry_actor_coef > 0.0 or self.config.symmetry_critic_coef > 0.0):
-            mean_actions_batch = actor.act_inference({"actor_obs": actor_obs.detach().clone()})
+            # The released actors produce the same mean in both passes. Keep
+            # act() above so training still draws the same policy sample.
+            if self._reuse_symmetry_actor_mean[key] and not actor_obs.requires_grad:
+                mean_actions_batch = action_mean
+            else:
+                mean_actions_batch = actor.act_inference({"actor_obs": actor_obs.detach().clone()})
             m0, m1 = mean_actions_batch[:original_batch_size], mean_actions_batch[original_batch_size:]
             sym_a = self.symmetry_utils.augment_actions(actions=m0, body_key=key)[original_batch_size:]
             symmetry_actor_loss = F.mse_loss(m1, sym_a)
