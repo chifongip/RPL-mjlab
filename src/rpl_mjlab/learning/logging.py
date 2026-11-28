@@ -21,6 +21,7 @@ class TrainingLog:
         self.log_raw_episode = log_raw_episode
         self._env_metrics = defaultdict(list)
         self._episode_sums = defaultdict(list)
+        self._completed_episodes = []
         self._episode_count = 0
         self._reward_names = ()
         if self.writer is not None:
@@ -46,8 +47,9 @@ class TrainingLog:
         self.episode_length.add_(1)
         ended = dones.nonzero(as_tuple=True)[0]
         if ended.numel():
-            self.recent_rewards.extend(self.reward_sum[ended].tolist())
-            self.recent_lengths.extend(self.episode_length[ended].tolist())
+            self._completed_episodes.append(
+                torch.stack((self.reward_sum[ended], self.episode_length[ended]), dim=1)
+            )
             self.reward_sum[ended] = 0
             self.episode_length[ended] = 0
         for name, value in infos.get("to_log", {}).items():
@@ -61,6 +63,12 @@ class TrainingLog:
                 self._episode_sums["RawEpisode"].append(batch.raw.sum(dim=0))
 
     def post_epoch_logging(self, *, it, loss_dict, extra_log_dicts):
+        if self._completed_episodes:
+            recent = torch.cat(self._completed_episodes)[-self.recent_rewards.maxlen:]
+            for reward, length in recent.tolist():
+                self.recent_rewards.append(reward)
+                self.recent_lengths.append(length)
+            self._completed_episodes.clear()
         fps = self.frames_per_iteration / (self.collection_time + self.learn_time)
         metrics = {
             "Loss": loss_dict,

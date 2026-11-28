@@ -26,6 +26,12 @@ logger = logging.getLogger(__name__)
 # Avoid exp overflow in importance ratio r = π_new/π_old (stabilizes backward into actor).
 _PPO_LOG_RATIO_CLAMP = 20.0
 _KL_SIGMA_EPS = 1e-6
+_PPO_METRIC_NAMES = {
+    "value_loss": "Value",
+    "surrogate_loss": "Surrogate",
+    "entropy_loss": "Entropy",
+    "kl_mean": "KL",
+}
 
 
 class MAMinibatch(TypedDict, total=False):
@@ -364,20 +370,29 @@ class PPOMultiActorCritic:
         return (advantages - global_mean) / global_std
 
     def _training_step(self) -> dict[str, float]:
-        loss_dict: dict[str, float] = {}
+        metric_samples: dict[str, list[torch.Tensor]] = {}
         for key in self.keys:
             gen = self.storages[key].mini_batch_generator(self.config.num_mini_batches, self.config.num_learning_epochs)
             for minibatch in gen:
                 mb = cast(MAMinibatch, minibatch)
-                loss_dict = self._update_algo_step(mb, loss_dict, key)
-        nup = self.config.num_learning_epochs * self.config.num_mini_batches
-        for k in list(loss_dict.keys()):
-            loss_dict[k] /= nup
+                self._update_algo_step(mb, metric_samples, key)
         for key in self.keys:
             self.storages[key].clear()
-        return loss_dict
+        if not metric_samples:
+            return {}
+        # Transfer the diagnostics together and retain the released divisor,
+        # including when a non-finite minibatch was skipped.
+        packed_metrics = torch.stack([value for samples in metric_samples.values() for value in samples])
+        values = iter(packed_metrics.tolist())
+        num_updates = self.config.num_learning_epochs * self.config.num_mini_batches
+        return {
+            name: sum(itertools.islice(values, len(samples))) / num_updates
+            for name, samples in metric_samples.items()
+        }
 
-    def _update_algo_step(self, minibatch: MAMinibatch, loss_dict: dict[str, float], key: str) -> dict[str, float]:
+    def _update_algo_step(
+        self, minibatch: MAMinibatch, metric_samples: dict[str, list[torch.Tensor]], key: str
+    ) -> dict[str, list[torch.Tensor]]:
         ppo_loss_dict = self._compute_ppo_loss(minibatch, key)
         self.actor_optimizers[key].zero_grad()
         self.critic_optimizers[key].zero_grad()
@@ -390,39 +405,32 @@ class PPOMultiActorCritic:
             logger.warning(
                 f"[PPO-MA] Non-finite loss for {key} (actor+critic); skipping optimizer step for this minibatch."
             )
-            return loss_dict
+            return metric_samples
         loss_total.backward()
         if self.is_multi_gpu:
             self._reduce_parameters(key)
         nn.utils.clip_grad_norm_(self.actors[key].parameters(), self.config.max_grad_norm)
         nn.utils.clip_grad_norm_(self.critics[key].parameters(), self.config.max_grad_norm)
-        actor_bad = any(
-            p.grad is not None and not torch.isfinite(p.grad).all() for p in self.actors[key].parameters()
-        )
-        critic_bad = any(
-            p.grad is not None and not torch.isfinite(p.grad).all() for p in self.critics[key].parameters()
-        )
-        if actor_bad or critic_bad:
+        finite_grads = [
+            torch.isfinite(p.grad).all()
+            for p in itertools.chain(self.actors[key].parameters(), self.critics[key].parameters())
+            if p.grad is not None
+        ]
+        if finite_grads and not torch.stack(finite_grads).all():
             logger.warning(
                 f"[PPO-MA] Non-finite gradients for {key}; skipping optimizer step for this minibatch."
             )
             self.actor_optimizers[key].zero_grad()
             self.critic_optimizers[key].zero_grad()
-            return loss_dict
+            return metric_samples
         self.actor_optimizers[key].step()
         self.critic_optimizers[key].step()
 
-        suffix = f"_{key}"
-        loss_dict[f"Value{suffix}"] = loss_dict.get(f"Value{suffix}", 0.0) + ppo_loss_dict["value_loss"].item()
-        loss_dict[f"Surrogate{suffix}"] = loss_dict.get(f"Surrogate{suffix}", 0.0) + ppo_loss_dict["surrogate_loss"].item()
-        loss_dict[f"Entropy{suffix}"] = loss_dict.get(f"Entropy{suffix}", 0.0) + ppo_loss_dict["entropy_loss"].item()
-        loss_dict[f"KL{suffix}"] = loss_dict.get(f"KL{suffix}", 0.0) + ppo_loss_dict["kl_mean"].item()
-        for ek, ev in ppo_loss_dict.items():
-            if ek in ("actor_loss", "critic_loss", "value_loss", "surrogate_loss", "entropy_loss", "kl_mean"):
-                continue
-            lv = ev.item() if torch.is_tensor(ev) else float(ev)
-            loss_dict[f"{ek}{suffix}"] = loss_dict.get(f"{ek}{suffix}", 0.0) + lv
-        return loss_dict
+        for name, value in ppo_loss_dict.items():
+            if name not in ("actor_loss", "critic_loss"):
+                metric = f"{_PPO_METRIC_NAMES.get(name, name)}_{key}"
+                metric_samples.setdefault(metric, []).append(value.detach())
+        return metric_samples
 
     def _compute_ppo_loss(self, minibatch: MAMinibatch, key: str) -> dict[str, Any]:
         actions_batch = minibatch["actions"]

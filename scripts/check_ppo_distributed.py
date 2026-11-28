@@ -1,4 +1,4 @@
-"""Check that a non-finite RPL reward skips the PPO-MA minibatch on every rank."""
+"""Check that non-finite PPO-MA losses and gradients skip updates on every rank."""
 
 from types import SimpleNamespace
 
@@ -52,6 +52,21 @@ def main() -> None:
         assert actor.weight.item() == critic.weight.item() == 1.0
         env.reward = 0.0
         manager.compute(0.02)
+
+        def losses_with_invalid_gradient(batch, key):
+            result = losses(batch, key)
+            if rank == 1:
+                # sqrt(0) is finite, but its gradient is infinite.
+                result["actor_loss"] += (actor.weight.sum() - 1.0).sqrt()
+            return result
+
+        trainer._compute_ppo_loss = losses_with_invalid_gradient
+        assert trainer._update_algo_step({"reward": manager.term_rewards[:, 0]}, {}, key) == {}
+        assert actor.weight.item() == critic.weight.item() == 1.0
+        assert not trainer.actor_optimizers[key].state
+        assert not trainer.critic_optimizers[key].state
+
+        trainer._compute_ppo_loss = losses
         assert trainer._update_algo_step({"reward": manager.term_rewards[:, 0]}, {}, key)
         params = torch.stack((actor.weight.detach(), critic.weight.detach()))
         assert (params < 1).all()
