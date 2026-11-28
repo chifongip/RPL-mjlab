@@ -73,6 +73,8 @@ class RolloutTimers:
         self.wrap(stack, task, "step", self.begin_env_step)
         self.wrap(stack, task.sim, "step", "physics.substep")
         self.wrap(stack, task.sim, "forward", self.forward_stage)
+        if task.terrain_broadphase is not None:
+            self.wrap(stack, task, "_forward_after_reset", "physics.forward_after_reset")
         for obj, method, label in (
             (task.sim, "sense", "sensors.mjlab"),
             (task, "terminal_observations", "observations.terminal"),
@@ -122,10 +124,12 @@ class RolloutTimers:
         }
 
 
-def build(stack, profile, device, worlds, seed, output):
+def build(stack, profile, device, worlds, seed, output, baseline_broadphase):
     if profile == "mixed":
         preset = distillation_settings()
         cfg = make_distill_task_cfg(worlds, seed, preset["camera"])
+        if baseline_broadphase:
+            cfg.spatial_broadphase = False
         paths = resolve_teacher_paths(ASSET_ROOT / preset["algo"]["ckpt_teacher"], preset["routes"], {}, output)
         task = RplEnv(cfg, device=str(device))
         stack.callback(task.close)
@@ -143,7 +147,10 @@ def build(stack, profile, device, worlds, seed, output):
         return task, learner, log, rollout, config
 
     config = expert_algorithm_settings()
-    task = RplEnv(make_expert_task_cfg(profile, worlds, seed), device=str(device))
+    cfg = make_expert_task_cfg(profile, worlds, seed)
+    if baseline_broadphase:
+        cfg.spatial_broadphase = False
+    task = RplEnv(cfg, device=str(device))
     stack.callback(task.close)
     learner = PPOMultiActorCritic(ExpertEnv(task), make_ppo_config(config), output, {}, str(device))
     stack.callback(learner.logging_helper.close)
@@ -156,7 +163,7 @@ def profile(args, device):
     with ExitStack() as resources:
         directory = resources.enter_context(TemporaryDirectory(prefix="rpl-rollout-"))
         task, learner, log, rollout, config = build(
-            resources, args.profile, device, args.num_envs, args.seed, Path(directory)
+            resources, args.profile, device, args.num_envs, args.seed, Path(directory), args.baseline_broadphase,
         )
         if args.cpu_eager:
             task.sim.use_cuda_graph = False
@@ -203,6 +210,7 @@ def profile(args, device):
             "worlds": args.num_envs,
             "checkpoint": str(args.checkpoint) if args.checkpoint is not None else None,
             "model_geoms": task.sim.mj_model.ngeom,
+            "spatial_broadphase": task.terrain_broadphase is not None,
             "nxn_candidate_pairs_per_world": task.sim.wp_model.nxn_geom_pair_filtered.shape[0],
             "warmup_rollouts": args.warmup,
             "measured_policy_steps": measured_steps,
@@ -221,6 +229,7 @@ def main():
     parser.add_argument("--warmup", type=int, default=4)
     parser.add_argument("--rollouts", type=int, default=4)
     parser.add_argument("--cpu-eager", action="store_true", help="Break down collision and solving on CPU without graph replay")
+    parser.add_argument("--baseline-broadphase", action="store_true", help="Use unmodified Warp NXN for comparison")
     parser.add_argument("--nsys", action="store_true", help="Bracket warmed rollouts with CUDA profiler API and NVTX ranges")
     parser.add_argument("--output", type=Path, help="Write the timing summary as JSON")
     args = parser.parse_args()

@@ -113,7 +113,12 @@ def measure(learner, teachers, optimizers, source):
             tokens = actor.actor_module.encoder.vision_pos_encoding
             assert tuple(tokens.shape) == (1, 32, 64)
         with torch.no_grad():
-            target = teachers[key].act({"actor_obs": teacher_states, "route_obs": route})
+            teacher_input = {"actor_obs": teacher_states, "route_obs": route}
+            if not source:
+                teacher_input["route_rows"] = {
+                    idx: (route[:, 0] == idx).nonzero(as_tuple=True)[0] for idx in range(len(ROUTES))
+                }
+            target = teachers[key].act(teacher_input)
             for idx, expert in enumerate(teachers[key].experts):
                 mask = route[:, 0] == idx
                 torch.testing.assert_close(target[mask], expert.act({"actor_obs": teacher_states[mask]}))

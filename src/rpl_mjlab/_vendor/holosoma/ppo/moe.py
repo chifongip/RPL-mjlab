@@ -40,7 +40,8 @@ class MoETerrainMLPActor(nn.Module):
 
     def _init_terrain_config(self, layer_config):
         proportions = list(layer_config.terrain_proportions)
-        nonzero_indices = [i for i, p in enumerate(proportions) if p > 0]
+        nonzero_indices = tuple(i for i, p in enumerate(proportions) if p > 0)
+        self._expert_ids = nonzero_indices
         self.num_experts = len(nonzero_indices)
         # Stored on the module so .to(device) moves it alongside the experts.
         self.register_buffer(
@@ -66,17 +67,23 @@ class MoETerrainMLPActor(nn.Module):
 
     def act(self, policy_state_dict):
         obs = policy_state_dict["actor_obs"]
-        expert_ids = policy_state_dict["route_obs"]
-
         batch = obs.shape[0]
         actions = torch.zeros(batch, self.num_actions, device=obs.device, dtype=obs.dtype)
-        ids_flat = expert_ids.view(-1).long()
-        for expert_idx in range(self.num_experts):
-            mask = ids_flat == int(self.expert_ids[expert_idx].item())
-            if not mask.any():
-                continue
-            actions[mask] = self.experts[expert_idx].act({"actor_obs": obs[mask]})
+        for expert, rows in self._routed_experts(policy_state_dict):
+            actions[rows] = expert.act({"actor_obs": obs[rows]})
         return actions
+
+    def _routed_experts(self, policy_state_dict):
+        rows_by_route = policy_state_dict.get("route_rows")
+        if rows_by_route is None:
+            routes = policy_state_dict["route_obs"].view(-1).long()
+            rows_by_route = {
+                route: (routes == route).nonzero(as_tuple=True)[0] for route in self._expert_ids
+            }
+        for route, expert in zip(self._expert_ids, self.experts, strict=True):
+            rows = rows_by_route[route]
+            if rows.numel():
+                yield expert, rows
 
     def act_inference(self, policy_state_dict):
         return self.act(policy_state_dict)
@@ -113,19 +120,12 @@ class MoETerrainEncoderActor(MoETerrainMLPActor):
 
     def act(self, policy_state_dict):
         obs = policy_state_dict["actor_obs"]
-        expert_ids = policy_state_dict["route_obs"]
-
         batch = obs.shape[0]
         actions = torch.zeros(batch, self.num_actions, device=obs.device, dtype=obs.dtype)
         enc_out = torch.zeros(batch, self.encoder_output_dim, device=obs.device, dtype=obs.dtype)
-        ids_flat = expert_ids.view(-1).long()
-        for expert_idx in range(self.num_experts):
-            mask = ids_flat == int(self.expert_ids[expert_idx].item())
-            if not mask.any():
-                continue
-            expert = self.experts[expert_idx]
-            actions[mask] = expert.act({"actor_obs": obs[mask]})
-            enc_out[mask] = expert.get_encoder_output()
+        for expert, rows in self._routed_experts(policy_state_dict):
+            actions[rows] = expert.act({"actor_obs": obs[rows]})
+            enc_out[rows] = expert.get_encoder_output()
         self._encoder_outputs = enc_out
         return actions
 

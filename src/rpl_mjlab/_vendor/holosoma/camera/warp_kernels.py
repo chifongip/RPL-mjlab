@@ -4,6 +4,33 @@ NO_HIT_RAY_VAL = wp.constant(1000.0)
 
 
 @wp.kernel
+def project_ray_axes(
+    inverse_intrinsics: wp.array3d[float],
+    ray_x: wp.array3d[float],
+    ray_y: wp.array3d[float],
+):
+    world, camera, pixel = wp.tid()
+    # The inverse pinhole matrix has no skew, so x and y are separable.
+    if pixel < ray_x.shape[2]:
+        ray_x[world, camera, pixel] = inverse_intrinsics[world, camera, 0] * float(pixel) + inverse_intrinsics[world, camera, 2]
+    if pixel < ray_y.shape[2]:
+        ray_y[world, camera, pixel] = inverse_intrinsics[world, camera, 5] * float(pixel) + inverse_intrinsics[world, camera, 6]
+
+
+@wp.kernel
+def rotate_center_rays(
+    cam_quats: wp.array2d[wp.quat],
+    ray_x: wp.array3d[float],
+    ray_y: wp.array3d[float],
+    center_rays: wp.array2d[wp.vec3],
+):
+    world, camera = wp.tid()
+    u = ray_x[world, camera, ray_x.shape[2] // 2]
+    v = ray_y[world, camera, ray_y.shape[2] // 2]
+    center_rays[world, camera] = wp.normalize(wp.quat_rotate(cam_quats[world, camera], wp.vec3(u, v, 1.0)))
+
+
+@wp.kernel
 def depth_range_dynamic_per_env_fov_kernel(
     terrain_id: wp.uint64,
     robot_ids: wp.array(dtype=wp.uint64),
@@ -11,48 +38,34 @@ def depth_range_dynamic_per_env_fov_kernel(
     body_quats: wp.array(dtype=wp.quat, ndim=2),
     cam_poss: wp.array(dtype=wp.vec3, ndim=2),
     cam_quats: wp.array(dtype=wp.quat, ndim=2),
-    K_inv_array: wp.array(dtype=wp.float32, ndim=3),  # [num_envs, num_sensors, 16]
+    ray_x: wp.array3d[float],
+    ray_y: wp.array3d[float],
+    center_rays: wp.array2d[wp.vec3],
+    body_radii: wp.array[float],
     far_plane: float,
     pixels: wp.array(dtype=wp.float32, ndim=4),
-    c_x: int,
-    c_y: int,
-    calculate_depth: bool,
-    num_bodies: int,
 ):
     env_id, cam_id, x, y = wp.tid()
 
     cam_pos = cam_poss[env_id, cam_id]
     cam_quat = cam_quats[env_id, cam_id]
 
-    K_inv = wp.mat44(
-        K_inv_array[env_id, cam_id, 0],  K_inv_array[env_id, cam_id, 1],  K_inv_array[env_id, cam_id, 2],  K_inv_array[env_id, cam_id, 3],
-        K_inv_array[env_id, cam_id, 4],  K_inv_array[env_id, cam_id, 5],  K_inv_array[env_id, cam_id, 6],  K_inv_array[env_id, cam_id, 7],
-        K_inv_array[env_id, cam_id, 8],  K_inv_array[env_id, cam_id, 9],  K_inv_array[env_id, cam_id, 10], K_inv_array[env_id, cam_id, 11],
-        K_inv_array[env_id, cam_id, 12], K_inv_array[env_id, cam_id, 13], K_inv_array[env_id, cam_id, 14], K_inv_array[env_id, cam_id, 15],
-    )
-
-    uv = wp.transform_vector(K_inv, wp.vec3(float(x), float(y), 1.0))
-    uv_c = wp.transform_vector(K_inv, wp.vec3(float(c_x), float(c_y), 1.0))
-
+    uv = wp.vec3(ray_x[env_id, cam_id, x], ray_y[env_id, cam_id, y], 1.0)
     ro = cam_pos
     rd = wp.normalize(wp.quat_rotate(cam_quat, uv))
-    rd_c = wp.normalize(wp.quat_rotate(cam_quat, uv_c))
-
-    mul = wp.float32(1.0)
-    if calculate_depth:
-        d = wp.dot(rd, rd_c)
-        eps = wp.float32(1.0e-6)
-        d = wp.max(d, eps)
-        d = wp.min(d, wp.float32(1.0))
-        mul = d
+    mul = wp.clamp(wp.dot(rd, center_rays[env_id, cam_id]), 1.0e-6, 1.0)
 
     best = wp.float32(NO_HIT_RAY_VAL)
     far_bound_world = wp.float32(far_plane)
 
-    for b in range(num_bodies):
+    for b in range(body_radii.shape[0]):
+        offset = ro - body_poss[env_id, b]
+        # Use the infinite line for a conservative rejection, including inside hits.
+        radius = body_radii[b]
+        if wp.length_sq(wp.cross(offset, rd)) > radius * radius:
+            continue
         qb = body_quats[env_id, b]
-        tb = body_poss[env_id, b]
-        ro_l = wp.quat_rotate_inv(qb, ro - tb)
+        ro_l = wp.quat_rotate_inv(qb, offset)
         rd_l = wp.quat_rotate_inv(qb, rd)
 
         t = float(0.0)

@@ -15,11 +15,13 @@ from rpl_mjlab.tasks.locomotion_command import LOCOMOTION_COMMAND
 from rpl_mjlab.tasks.motion_command import UPPER_BODY_COMMAND
 from rpl_mjlab.tasks.observation_history import HistoryCfg, ObservationHistory
 from rpl_mjlab.tasks.reward_manager import RplRewardManager
+from rpl_mjlab.terrains.broadphase import TerrainBroadphase
 
 
 @dataclass(kw_only=True)
 class RplEnvCfg(ManagerBasedRlEnvCfg):
     randomization_seed: int | None = None
+    spatial_broadphase: bool = False
     depth_camera: dict | None = None
     isaacgym_timeout_rounding: bool = False
     observation_history: dict[str, HistoryCfg] = field(default_factory=dict)
@@ -90,6 +92,7 @@ class RplEnv(ManagerBasedRlEnv):
                 terrain.terrain_type_names[index]: (routes == index).nonzero(as_tuple=True)[0]
                 for index in routes.unique().tolist()
             }
+        self.terrain_broadphase = TerrainBroadphase.install(self.sim) if self.cfg.spatial_broadphase else None
 
     def step(self, action):
         if not self.cfg.auto_reset and self._manual_reset_pending.any():
@@ -144,6 +147,7 @@ class RplEnv(ManagerBasedRlEnv):
         self.metrics_manager.compute()
 
         reset_ids = self.reset_buf.nonzero(as_tuple=True)[0]
+        self.extras["reset_ids"] = reset_ids
         if self.cfg.auto_reset and len(reset_ids) > 0:
             self.recorder_manager.record_pre_reset(reset_ids)
             terminal = self.terminal_observations()
@@ -152,7 +156,7 @@ class RplEnv(ManagerBasedRlEnv):
             )
             self._reset_idx(reset_ids)
             self.scene.write_data_to_sim(env_ids=reset_ids)
-            self.sim.forward()
+            self._forward_after_reset()
             if self.hand_forces is not None:
                 self.hand_forces.refresh_points()
         elif len(reset_ids) > 0:
@@ -189,6 +193,12 @@ class RplEnv(ManagerBasedRlEnv):
             for name in self.observation_manager.active_terms
         }
         return self._stack_observations(raw, advance=False)
+
+    def _forward_after_reset(self):
+        if self.terrain_broadphase is None:
+            self.sim.forward()
+        else:
+            self.terrain_broadphase.forward_after_reset()
 
     def reset(self, *, seed=None, env_ids=None, options=None):
         if env_ids is None:

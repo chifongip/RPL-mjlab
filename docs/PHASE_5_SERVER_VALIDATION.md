@@ -43,7 +43,7 @@ The JSON `stages` report host elapsed times, which can include waits for earlier
 
 ### Local results
 
-The 20-world stones contact regression passed on the 16 GiB RTX 4090 Laptop GPU. Without Nsight, stones rollouts took a median of 1.612 s at 1,024 worlds and 5.705 s at 4,096 worlds. The CUDA traces used fresh policies and seed 1. Stones used two measured rollouts. Stairs, slopes, and mixed each used one. Percentages divide GPU kernel duration by synchronized rollout wall time under Nsight. [Local CUDA logs and traces](../artifacts/reference/rollout-profile-local-gpu)
+The following traces used Warp's unmodified `NXN` search. Use `--baseline-broadphase` in the current probe to select that search. The 20-world stones contact regression passed on the 16 GiB RTX 4090 Laptop GPU. Without Nsight, stones rollouts took a median of 1.612 s at 1,024 worlds and 5.705 s at 4,096 worlds. The CUDA traces used fresh policies and seed 1. Stones used two measured rollouts. Stairs, slopes, and mixed each used one. Percentages divide GPU kernel duration by synchronized rollout wall time under Nsight. [Local CUDA logs and traces](../artifacts/reference/rollout-profile-local-gpu)
 
 | Profile | Worlds | Seconds per rollout | NXN broadphase | Collision narrowphase kernels | Depth rays |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -55,6 +55,29 @@ The 20-world stones contact regression passed on the 16 GiB RTX 4090 Laptop GPU.
 In the stones trace, the broadphase ran four times per policy step during integration, once in the post-integration forward pass, and once in the post-reset forward pass on every traced step. The two forward passes accounted for 2.855 s of the 8.869 s spent in broadphase across the two rollouts. [Stones kernel timing](../artifacts/reference/rollout-profile-local-gpu/rpl-local-stones-4096-kernels.json)
 
 Local CPU graph-replay measurements at 20 worlds spent 88% of slopes PPO rollout time and 96% of stones and stairs PPO rollout time in physics substeps and forward passes. In mixed distillation, depth ray casting took 50% and physics took 47%. A separate CPU stones run with `--cpu-eager` attributed 278 of 334 ms per policy step to collision broadphase, 9.8 ms to narrowphase, and 16.9 ms to the constraint solver. The model contained 249,264 filtered `NXN` candidates per world. [Local timing summaries](../artifacts/reference/rollout-profile-cpu)
+
+### Accelerated rollout validation
+
+On the local RTX 4090 Laptop GPU, the median of three warmed 24-step rollouts at 4,096 stones worlds went from 5.851 s to 0.934 s with the same saved teacher checkpoint. At 2,048 mixed worlds, the accelerated fresh-policy rollout took 2.601 s. The spatial search and depth ray changes use the same collision pairs and camera settings as the baseline. [Collision implementation](SIMULATOR_BACKEND_DIFFERENCES.md#broadphase-at-training-scale) · [Depth implementation](../src/rpl_mjlab/tasks/depth_camera.py)
+
+Each end-to-end trial ran five updates with seed 1 and the same configuration on the laptop GPU. The table uses mean wall time between TensorBoard events for updates 2–4. The baseline was `9d63e34`. Both learners saved PyTorch and ONNX models.
+
+| Workload | Worlds | Baseline transitions/s | Accelerated transitions/s | Speedup |
+| --- | ---: | ---: | ---: | ---: |
+| Stones PPO | 4,096 | 12,260 | 23,321 | 1.90× |
+| Mixed DAgger | 1,024 | 3,707 | 4,421 | 1.19× |
+
+The pinned Holosoma fixed-stream replay passed for both learners, including PPO timeout bootstrapping, GAE, the DAgger teacher labels and per-route losses, and 20 minibatch updates per network. The saved depth fixtures passed on CPU and CUDA. Maximum raw depth differences were 6.44 µm on CPU and 5.01 µm on CUDA. The maximum CUDA difference after camera post-processing was 7.15e-7 m. [Learner replay procedure](MIGRATION_CODE_REVIEW.md#follow-up-verification) · [Depth check](../scripts/check_distillation_depth.py)
+
+All four profiles matched the exact stock `NXN` candidate sets, including after staggered resets, in the 20-world parity check. At 4,096 worlds for each expert profile and 2,048 for mixed, the contact check recorded zero overflows and upward contact on both feet in every world. The original RPL sim2sim code loaded the five-update student export in a two-process headless smoke. The simulator published 88 dual-camera frames and received 31 distinct motor targets over loopback DDS. [Contact check](../scripts/check_simplified_terrain.py) · [Full student acceptance procedure](STUDENT_TRAIN_AND_SIM2SIM.md#end-to-end-test-in-the-original-rpl-application)
+
+```bash
+./mjlab-env.sh run python scripts/check_rollout_broadphase.py stones --num-envs 20
+./mjlab-env.sh run python scripts/check_simplified_terrain.py \
+  --profile stones --device cuda:0 --num-envs 4096 --spatial-broadphase
+```
+
+These measurements cover single-GPU training. Four-GPU throughput and time to convergence remain to be measured.
 
 ## Results
 

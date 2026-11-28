@@ -58,6 +58,8 @@ The 20-world CPU contact check passed for each profile. It verifies the selected
 
 The CUDA server checks registered both feet in every world at production counts with `NXN`. In the slopes A/B test, `NXN` delivered 1.5× the PPO throughput of sweep-and-prune. [Full-size CUDA results](PHASE_5_SERVER_VALIDATION.md#full-size-broadphase-validation)
 
+For the fixed RPL training atlas on CUDA, a bounding-volume hierarchy limits each moving geom's `NXN` search to nearby static geoms. The port then applies Warp's original pair filters and narrowphase. It keeps implicit and explicit pair IDs and the original filters for plane and sensor pairs. The post-reset forward reuses broadphase candidates for worlds whose generalized positions still match the post-integration forward. It recomputes constraints, contact forces, and sensors in every world. CPU and unsupported models use the original Warp path. CUDA candidate and contact emission can occur in a different order, with corresponding floating-point differences in the solver. [Implementation](../src/rpl_mjlab/terrains/broadphase.py) · [Parity check](../scripts/check_rollout_broadphase.py)
+
 ```bash
 ./mjlab-env.sh run python scripts/check_simplified_terrain.py --device cuda:0 --profile stones --num-envs 4096
 ./mjlab-env.sh run python scripts/check_simplified_terrain.py --device cuda:0 --profile stairs --num-envs 4096

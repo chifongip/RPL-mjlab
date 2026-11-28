@@ -45,7 +45,9 @@ class TrainingLog:
     def update_episode_stats(self, rewards, dones, infos):
         self.reward_sum.add_(rewards)
         self.episode_length.add_(1)
-        ended = dones.nonzero(as_tuple=True)[0]
+        ended = infos.get("reset_ids")
+        if ended is None:
+            ended = dones.nonzero(as_tuple=True)[0]
         if ended.numel():
             self._completed_episodes.append(
                 torch.stack((self.reward_sum[ended], self.episode_length[ended]), dim=1)

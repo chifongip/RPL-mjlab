@@ -72,6 +72,7 @@ class FixedRollout:
         return self.observations(), sum(rewards.values()), dones, {
             "rewards_ma": rewards,
             "time_outs": timeouts,
+            "reset_ids": dones.nonzero(as_tuple=True)[0],
             "final_observations": terminal,
         }
 

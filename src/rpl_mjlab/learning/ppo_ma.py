@@ -295,18 +295,26 @@ class PPOMultiActorCritic:
                         "so the env populates extras['rewards_ma']."
                     )
 
-                timeouts = infos["time_outs"].to(self.device) if infos.get("time_outs") is not None else None
+                timeout_ids = None
+                timeouts = infos.get("time_outs")
+                reset_ids = infos.get("reset_ids")
+                if timeouts is not None:
+                    timeouts = timeouts.to(self.device)
+                    if reset_ids is None:
+                        timeout_ids = timeouts.nonzero(as_tuple=True)[0]
+                    elif reset_ids.numel():
+                        timeout_ids = reset_ids[timeouts[reset_ids]]
 
                 for key in self.keys:
                     r = rewards_ma[key].to(self.device).view(-1, 1)
-                    final_r = torch.zeros_like(r)
-                    if timeouts is not None and timeouts.any():
+                    if timeout_ids is not None and timeout_ids.numel():
                         fo = infos.get("final_observations") or {}
-                        final_critic_obs = torch.cat([fo[k] for k in self.critic_obs_keys[key]], dim=1).to(self.device)
+                        final_critic_obs = torch.cat([
+                            fo[k].to(self.device)[timeout_ids] for k in self.critic_obs_keys[key]
+                        ], dim=1)
                         fv = self.critics[key].evaluate({"critic_obs": final_critic_obs}).detach()
-                        final_r += self.config.gamma * torch.squeeze(
-                            fv * timeouts.unsqueeze(1).to(self.device), 1
-                        ).unsqueeze(1)
+                        r = r.clone()
+                        r[timeout_ids] += self.config.gamma * fv
                     self.storages[key].add(
                         actor_obs=actor_obs_t[key],
                         critic_obs=critic_obs_t[key],
@@ -315,7 +323,7 @@ class PPOMultiActorCritic:
                         actions_log_prob=self.actors[key].get_actions_log_prob(actions_dict[key]).detach().unsqueeze(1),
                         action_mean=self.actors[key].action_mean.detach(),
                         action_sigma=self.actors[key].action_std.detach(),
-                        rewards=(r + final_r),
+                        rewards=r,
                         dones=dones.view(-1, 1),
                     )
                     self.actors[key].reset(dones)

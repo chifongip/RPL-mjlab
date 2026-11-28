@@ -138,23 +138,29 @@ def check_tiles():
     return report
 
 
-def check_task(device, num_envs, profile):
+def check_task(device, num_envs, profile, *, spatial_broadphase=False):
     import mujoco_warp as mjw
     import torch
     from mjlab.envs import ManagerBasedRlEnv
     from mjlab.tasks.registry import load_env_cfg
 
     from rpl_mjlab.robots.g1.config import G1
+    from rpl_mjlab.tasks.environment import RplEnv, RplEnvCfg
     from rpl_mjlab.tasks.flat_control import foot_contact_forces
 
     cfg = load_env_cfg(f"Mjlab-RPL-Control-Simplified-{profile.title()}-Unitree-G1", play=True)
     cfg.scene.num_envs = num_envs
     started = perf_counter()
-    env = ManagerBasedRlEnv(cfg, device=device)
+    if spatial_broadphase:
+        env = RplEnv(RplEnvCfg(**vars(cfg), spatial_broadphase=True), device=device)
+    else:
+        env = ManagerBasedRlEnv(cfg, device=device)
     build_time = perf_counter() - started
     try:
         broadphase = mjw.BroadphaseType(env.sim.wp_model.opt.broadphase)
         assert broadphase == mjw.BroadphaseType.NXN, broadphase.name
+        if spatial_broadphase:
+            assert env.terrain_broadphase is not None
         terrain = env.scene.terrain
         assert terrain.terrain_origins.shape == (10, 20, 3)
         origins = terrain.terrain_origins
@@ -215,6 +221,7 @@ def check_task(device, num_envs, profile):
             "device": device,
             "worlds": num_envs,
             "broadphase": broadphase.name,
+            "spatial_broadphase": spatial_broadphase,
             "geom_count": env.sim.mj_model.ngeom,
             "build_s": build_time,
         }
@@ -228,11 +235,16 @@ def main():
     parser.add_argument("--num-envs", type=int, default=20)
     parser.add_argument("--profile", choices=PROFILE_COLUMNS, default="mixed")
     parser.add_argument("--tiles-only", action="store_true")
+    parser.add_argument("--spatial-broadphase", action="store_true", help="Check the CUDA training search")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.spatial_broadphase and (args.device == "cpu" or args.tiles_only):
+        parser.error("--spatial-broadphase requires a CUDA task check")
     report = {"tiles": check_tiles()}
     if not args.tiles_only:
-        report["task"] = check_task(args.device, args.num_envs, args.profile)
+        report["task"] = check_task(
+            args.device, args.num_envs, args.profile, spatial_broadphase=args.spatial_broadphase,
+        )
     result = json.dumps(report, indent=2)
     if args.output:
         args.output.write_text(result + "\n")

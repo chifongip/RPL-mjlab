@@ -26,9 +26,14 @@ class DAggerMultiActorMoE:
         self.keys = tuple(self.config["body_keys"])
         self.terrain_types = tuple(preset["routes"])
         self.terrain_proportions = list(preset["routes"].values())
-        _, route_names = terrain_routes(env.task)
+        route_ids, route_names = terrain_routes(env.task)
         if tuple(route_names) != self.terrain_types or tuple(teacher_paths) != self.terrain_types:
             raise ValueError("The terrain atlas and checkpoints must follow the released MoE order")
+        # The RPL curriculum changes a world's terrain level but keeps its column.
+        self.teacher_route_rows = {
+            route: (route_ids == route).nonzero(as_tuple=True)[0]
+            for route in range(len(self.terrain_types))
+        }
         self.command_ranges = preset["command_ranges"]
         self.teacher_paths = teacher_paths
         self.output = output
@@ -99,6 +104,7 @@ class DAggerMultiActorMoE:
 
     def _multi_actor_rollout_step(self, observations):
         route = observations[self.config["route_obs_name"]]
+        route_rows = getattr(self, "teacher_route_rows", None)
         data = {}
         for key in self.keys:
             body = {
@@ -107,7 +113,7 @@ class DAggerMultiActorMoE:
             }
             body["actions"] = self.actors[key].act({"actor_obs": body["actor_obs"]})
             body["actions_teacher"] = self.teachers[key].act({
-                "actor_obs": body["actor_teacher_obs"], "route_obs": route,
+                "actor_obs": body["actor_teacher_obs"], "route_obs": route, "route_rows": route_rows,
             })
             body["route_obs"] = route
             data[key] = body

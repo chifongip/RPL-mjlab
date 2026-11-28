@@ -13,7 +13,11 @@ import warp as wp
 from mjlab.utils.lab_api.math import quat_apply, quat_from_euler_xyz, quat_mul
 
 from rpl_mjlab._vendor.holosoma.camera.postprocess import DepthProcessing
-from rpl_mjlab._vendor.holosoma.camera.warp_kernels import depth_range_dynamic_per_env_fov_kernel
+from rpl_mjlab._vendor.holosoma.camera.warp_kernels import (
+    depth_range_dynamic_per_env_fov_kernel,
+    project_ray_axes,
+    rotate_center_rays,
+)
 from rpl_mjlab.assets import ASSET_ROOT
 from rpl_mjlab.tasks.observations import terrain_routes
 from rpl_mjlab.terrains.rays import TERRAIN_GEOM_GROUP
@@ -90,6 +94,15 @@ class RplDepthCamera(DepthProcessing):
         else:
             self._fov_rad = torch.full((n, sensors), math.radians(self.props.horizontal_fov), device=device)
         self._rebuild_K_inv_array()
+        self._ray_x = wp.empty((n, sensors, self.ray_width), dtype=float, device=device)
+        self._ray_y = wp.empty((n, sensors, self.ray_height), dtype=float, device=device)
+        self._center_rays = wp.empty((n, sensors), dtype=wp.vec3, device=device)
+        wp.launch(
+            project_ray_axes,
+            dim=(n, sensors, max(self.ray_width, self.ray_height)),
+            inputs=[self._wp_K_inv_array], outputs=[self._ray_x, self._ray_y],
+            device=device, stream=self._warp_stream(),
+        )
 
         mounts = params["poses"].values()
         body_names = [pose["camera_body_link"] for pose in mounts]
@@ -143,10 +156,13 @@ class RplDepthCamera(DepthProcessing):
             for name in dynamic["body_meshes"].values()
         ]
         self._body_meshes = []
+        body_radii = []
         for name in dynamic["body_meshes"]:
             mesh = trimesh.load(ASSET_ROOT / dynamic["meshes_root"] / name)
             self._body_meshes.append(_warp_mesh(mesh.vertices, mesh.faces, device))
+            body_radii.append(np.linalg.norm(mesh.vertices, axis=1).max() + 1.0e-4)
         self._mesh_ids = wp.array([mesh.id for mesh in self._body_meshes], dtype=wp.uint64, device=device)
+        self._body_radii = wp.array(body_radii, dtype=float, device=device)
         self._pixels = wp.from_torch(self.depth_buffer)
 
     def reset(self, ids):
@@ -177,6 +193,11 @@ class RplDepthCamera(DepthProcessing):
         self.capture_count += 1
         self._since_capture = 0
 
+    def _warp_stream(self):
+        if torch.device(self.device).type == "cuda":
+            return wp.stream_from_torch(torch.cuda.current_stream(self.device))
+        return None
+
     def capture_raw(self):
         data = self.robot.data
         torso_pos = data.body_link_pos_w[:, self._camera_body_ids].expand_as(self._local_pos)
@@ -185,18 +206,22 @@ class RplDepthCamera(DepthProcessing):
         rotation = quat_mul(torso_quat, self._local_quat)[..., [1, 2, 3, 0]].contiguous()
         body_pos = data.body_link_pos_w[:, self._link_bodies].contiguous()
         body_quat = data.body_link_quat_w[:, self._link_bodies][..., [1, 2, 3, 0]].contiguous()
-        stream = None
-        if self.depth_buffer.is_cuda:
-            stream = wp.stream_from_torch(torch.cuda.current_stream(self.depth_buffer.device))
+        stream = self._warp_stream()
+        rotation_wp = wp.from_torch(rotation, dtype=wp.quat)
+        wp.launch(
+            rotate_center_rays, dim=(self.num_envs, self._num_sensors),
+            inputs=[rotation_wp, self._ray_x, self._ray_y], outputs=[self._center_rays],
+            device=self.device, stream=stream,
+        )
         wp.launch(
             depth_range_dynamic_per_env_fov_kernel,
             dim=(self.num_envs, self._num_sensors, self.ray_width, self.ray_height),
             inputs=[
                 self._terrain_mesh.id, self._mesh_ids,
                 wp.from_torch(body_pos, dtype=wp.vec3), wp.from_torch(body_quat, dtype=wp.quat),
-                wp.from_torch(position.contiguous(), dtype=wp.vec3), wp.from_torch(rotation, dtype=wp.quat),
-                self._wp_K_inv_array, self.far_plane, self._pixels,
-                self.ray_width // 2, self.ray_height // 2, True, len(self._body_meshes),
+                wp.from_torch(position.contiguous(), dtype=wp.vec3), rotation_wp,
+                self._ray_x, self._ray_y, self._center_rays, self._body_radii,
+                self.far_plane, self._pixels,
             ],
             device=self.device,
             stream=stream,
