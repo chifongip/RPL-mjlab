@@ -77,7 +77,20 @@ All four profiles matched the exact stock `NXN` candidate sets, including after 
   --profile stones --device cuda:0 --num-envs 4096 --spatial-broadphase
 ```
 
-These measurements cover single-GPU training. Four-GPU throughput and time to convergence remain to be measured.
+### Four-GPU rollout benchmark
+
+On 2026-11-28, four RTX 6000 Ada GPUs compared `9d63e34` and `bf8f11e` with seed 1 and identical per-profile world counts. Both revisions used MJLab `d872bfd2b`, MuJoCo and MuJoCo Warp 4.0.1, Warp 1.18.0, PyTorch 2.14.0+cu130, and NCCL 2.30.7. Each trial completed eight updates. Aggregate throughput uses the mean of the TensorBoard wall-clock intervals for updates 3–7. Peak device memory is the highest 500 ms sample across all four GPUs, including baseline allocations. [Driver and results](../artifacts/reference/server-rollout-bf8f11e.3QGBCY/summary.json)
+
+| Workload | Total worlds | Baseline transitions/s | Accelerated transitions/s | Speedup | Peak memory before → after (GiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stones PPO | 16,384 | 102,500 | 169,477 | 1.65× | 12.1 → 12.2 |
+| Stairs PPO | 16,384 | 103,075 | 168,191 | 1.63× | 12.6 → 18.4 |
+| Slopes PPO | 4,096 | 77,437 | 80,863 | 1.04× | 4.3 → 4.4 |
+| Mixed DAgger | 8,192 | 34,642 | 40,439 | 1.17× | 20.0 → 22.3 |
+
+The rank-0 stones collection time fell from 2.362 s to 0.833 s per update. Mixed collection fell from 2.168 s to 1.417 s, while learning still took 3.439 s per update. The larger accelerated stairs and mixed memory peaks occurred in a single sample on the affected GPUs. [Stairs memory samples](../artifacts/reference/server-rollout-bf8f11e.3QGBCY/train-accelerated-stairs.gpu.csv) · [Mixed memory samples](../artifacts/reference/server-rollout-bf8f11e.3QGBCY/train-accelerated-mixed.gpu.csv)
+
+The standalone median of three warmed 24-step rollouts fell from 2.395 s to 0.763 s for stones at 4,096 worlds and from 2.126 s to 1.409 s for mixed at 2,048 worlds. All four terrain profiles passed the exact candidate and reset reuse checks and the full-size foot-contact checks. All eight training runs had finite metrics and checkpoint state, recorded 160 optimizer steps per network, and passed the ONNX checker and joint-order and gain checks. Time to convergence remains unmeasured. [Run log](../artifacts/reference/server-rollout-bf8f11e.3QGBCY/driver.log)
 
 ## Results
 
