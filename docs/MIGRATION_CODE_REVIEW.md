@@ -37,4 +37,14 @@ The workspace stores the original review's fixtures, probe scripts, and logs und
 
 PPO-MA batches the existing post-clipping gradient checks on the device and transfers detached minibatch metrics together at the end of each update. Both learners defer completed-episode reporting to the rollout boundary and retain the same last-100-episode window. The loss equations, gradient reduction and clipping, learning-rate schedules, and optimizer steps follow the prior implementation. [PPO update](../src/rpl_mjlab/learning/ppo_ma.py) · [Episode logger](../src/rpl_mjlab/learning/logging.py)
 
-The fixed CPU rollout and all 20 minibatch steps per network reproduced the prior port's PPO parameters and metrics bit for bit. PPO-MA and DAgger-MA still matched the pinned Holosoma full-update fixture within the original tolerance. Two Gloo ranks skipped non-finite losses and a finite loss with a non-finite gradient, then performed an identical healthy update. The before-and-after TensorBoard replay matched exactly, and the one-update CPU runs produced finite checkpoints and valid ONNX exports. CUDA throughput measurements are pending. [Distributed check](../scripts/check_ppo_distributed.py)
+The fixed CPU rollout and all 20 minibatch steps per network reproduced the prior port's PPO parameters and metrics bit for bit. PPO-MA and DAgger-MA still matched the pinned Holosoma full-update fixture within the original tolerance. Two Gloo ranks skipped non-finite losses and a finite loss with a non-finite gradient, then performed an identical healthy update. The before-and-after TensorBoard replay matched exactly, and the one-update CPU runs produced finite checkpoints and valid ONNX exports. [Distributed check](../scripts/check_ppo_distributed.py)
+
+The RTX 6000 Ada server ran paired fresh benchmarks using `9a132b3` and the two runtime files from `be12c06`. Both modes used `NXN`, seed 1, and matching world counts. Each run completed 14 updates. The table measures the mean time between TensorBoard events for updates 4–13, including the logging work between updates. [Benchmark configuration, logs, and summary](../artifacts/reference/training-ab-be12c06/summary.json)
+
+| Workload | Total worlds | Baseline seconds/update | Batched seconds/update | Throughput change |
+| --- | ---: | ---: | ---: | ---: |
+| Slopes PPO, one GPU | 4,096 | 2.478 | 2.376 | +4.3% |
+| Stones PPO, four GPUs | 16,384 | 3.946 | 3.872 | +1.9% |
+| Mixed DAgger, four GPUs | 8,192 | 5.711 | 5.704 | +0.1% |
+
+The DAgger difference was smaller than the variation between individual timed updates. The benchmark exercised the shared episode logger and the PPO-specific changes.
