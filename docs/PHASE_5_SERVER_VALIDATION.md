@@ -4,6 +4,21 @@ The server smoke tests ran on four NVIDIA RTX 6000 Ada GPUs with 49,140 MiB each
 
 The smoke runs verified learner updates and exports. The later collision audit found a sweep-and-prune overflow at these world counts for stones, stairs, and distillation. Use the per-world CUDA contact check for the corrected broadphase before interpreting training curves or throughput at full size. [Broadphase correction and CUDA checks](SIMULATOR_BACKEND_DIFFERENCES.md#broadphase-at-training-scale)
 
+## Full-size broadphase validation
+
+On 2026-11-28, the same four-GPU server tested RPL-MJLab `1d8e0d3` with MuJoCo Warp 4.0.1. Stones and stairs passed the contact check at 4,096 worlds each, and mixed passed at 2,048, all with `NXN`. The slopes contact check at that revision used the then-default sweep-and-prune broadphase at 4,096 worlds. Both feet registered upward contact in every world. The checks recorded zero terminations, timeouts, and physics overflow flags.
+
+The slopes comparison used the same GPU and 4,096 worlds across levels 0, 2, 4, and 9. Fixed-action throughput is the median of three 24-step rollouts after warm-up. PPO throughput is the median of updates 1 and 2 in each fresh three-update run. Memory is the peak device usage sampled every 500 ms during the separate PPO runs.
+
+| Slopes broadphase | Fixed-action world-steps/s | PPO transitions/s | PPO device memory (MiB) |
+| --- | ---: | ---: | ---: |
+| Sweep-and-prune | 71,926 | 27,846 | 17,183 |
+| NXN | 275,889 | 41,642 | 11,117 |
+
+Both broadphases registered upward contact on all 8,192 feet. The maximum differences over a captured rollout were 3.8 µm in root position, 1.5 µrad in joint position, and 0.029 N in foot contact force. Both had zero terminations, timeouts, and overflow flags. These results support the current `NXN` default for every profile.
+
+The four-rank smoke runs completed one update each at 16,384 total worlds for stones and stairs and 8,192 for mixed distillation. Aggregate throughput was 88,678, 89,946, and 30,395 transitions/s, respectively. All five training runs recorded finite metrics and weights, the expected optimizer step counts, and valid ONNX exports. [Verification summary and logs](../artifacts/reference/full-size-cuda-broadphase-1d8e0d3/summary.json)
+
 ## Results
 
 Two pilots each ran 80 worlds across four CUDA ranks. The production-size smoke tests kept the released total world counts and used four NCCL ranks. The released eight-rank distillation run uses 1,024 worlds per rank. The server smoke test used 2,048 per rank. Each invocation ran one update over a 24-step rollout. The stones and distillation checkpoints each ran one additional update through the resume entry point.

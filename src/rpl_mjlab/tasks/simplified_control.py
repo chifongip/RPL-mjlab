@@ -136,9 +136,8 @@ def make_simplified_control_cfg(profile: Profile, *, play: bool = False):
     cfg.events["terrain_columns"] = EventTermCfg(mode="startup", func=_assign_terrain_columns)
     if not play:
         cfg.events["spawn_state"] = EventTermCfg(mode="reset", func=_reset_spawn_state)
-    # Sweep-and-prune sums candidate work across worlds before filtering
-    # static terrain pairs. The dense atlases overflow that 32-bit sum.
-    cfg.sim.broadphase = "sap_segmented" if profile == "slopes" else "nxn"
+    # NXN bypasses Warp's 32-bit sweep sum, which overflows on dense atlases.
+    cfg.sim.broadphase = "nxn"
     return cfg
 
 

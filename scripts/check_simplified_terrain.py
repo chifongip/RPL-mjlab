@@ -154,8 +154,7 @@ def check_task(device, num_envs, profile):
     build_time = perf_counter() - started
     try:
         broadphase = mjw.BroadphaseType(env.sim.wp_model.opt.broadphase)
-        expected_broadphase = mjw.BroadphaseType.SAP_SEGMENTED if profile == "slopes" else mjw.BroadphaseType.NXN
-        assert broadphase == expected_broadphase
+        assert broadphase == mjw.BroadphaseType.NXN, broadphase.name
         terrain = env.scene.terrain
         assert terrain.terrain_origins.shape == (10, 20, 3)
         origins = terrain.terrain_origins
