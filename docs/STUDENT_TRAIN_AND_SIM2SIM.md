@@ -38,6 +38,8 @@ TensorBoard records weighted episode rewards, terrain levels, and curriculum sca
   --resume "$smoke"/*/model_00001.pt --output logs/distill-resume
 ```
 
+The original RPL flag `--algo.config.ckpt-teacher` is an alias for `--teacher-root`. Use `--algo.config.ckpt-teacher-wandb.slopes URI` for a per-route override in the same syntax. To run without linear warmup or cosine decay, pass `--algo.config.use-warmup False` or `--algo.config.use-scheduler False`, respectively. [Shared training flags](../README.md#training-overrides)
+
 ## End-to-end test in the original RPL application
 
 **Pending for a fully trained MJLab student.** Phase 5 passed the headless MuJoCo scene check with the shipped students and the re-exported Holosoma weights. The end-to-end test uses the released viewer and policy processes, Unitree SDK2 over DDS for robot state and motor commands, and shared memory for the front and rear depth cameras. [Headless results](PHASE_5_VALIDATION.md#inference-and-standalone-results)

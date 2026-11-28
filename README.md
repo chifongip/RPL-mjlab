@@ -25,9 +25,24 @@ The wrapper also supports `sync cu126` and `sync cpu`. Use `--device cpu` for th
 | Distill the DAgger-MA student | MJLab | Student `.pt` for resume and `.onnx` for playback | [Distill the student](docs/STUDENT_TRAIN_AND_SIM2SIM.md#distill-in-mjlab) |
 | Test the trained student end to end | Original `RPL/rpl_sim2sim` | Student `.onnx` | [End-to-end test](docs/STUDENT_TRAIN_AND_SIM2SIM.md#end-to-end-test-in-the-original-rpl-application) |
 
-Both trainers print the run directory at startup. Each run creates a `YYYYMMDD_HHMMSS-<preset>-locomotion` directory in UTC under the `--output` parent. Runs that start in the same second get distinct directories.
+Both trainers print the run directory at startup. Each run creates a `YYYYMMDD_HHMMSS-<run-name>-locomotion` directory in UTC under the `--output` parent. The run name defaults to the preset name. Runs that start in the same second get distinct directories.
 
 Local and server smoke tests are complete, including headless MuJoCo checks with the released students. Full training and the end-to-end test with a newly trained student are pending. [Headless results](docs/PHASE_5_VALIDATION.md) · [Four-GPU results](docs/PHASE_5_SERVER_VALIDATION.md)
+
+### Training overrides
+
+The teacher and student trainers start from the released presets. Pass flags to override settings for one launch. Use `--help` on `rpl_mjlab.learning.train` or `rpl_mjlab.learning.distill` to see the options each trainer supports.
+
+| Setting | Short flag | Original RPL syntax |
+| --- | --- | --- |
+| Total environments across ranks | `--num-envs N` | `--training.num-envs N` |
+| Random seed | `--seed N` | `--training.seed N` |
+| Run name | `--name NAME` | `--training.name NAME` |
+| Local checkpoint to resume from | `--resume PATH` | `--training.checkpoint PATH` |
+| Updates to run | `--iterations N` | `--algo.config.num-learning-iterations N` |
+| Checkpoint interval | `--save-interval N` | `--algo.config.save-interval N` |
+
+The checkpoint interval defaults to 100 iterations. Both trainers also save at the end of a run. On resume, the iteration count specifies additional updates. The checkpoint supplies the optimizer state by default. Pass `--algo.config.load-optimizer False` to initialize the optimizer from the current run's settings.
 
 ## Validation and references
 

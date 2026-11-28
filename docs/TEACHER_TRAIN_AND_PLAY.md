@@ -39,6 +39,17 @@ The trainer prints its UTC-prefixed directory and writes the run config, TensorB
 
 TensorBoard records weighted episode rewards, terrain levels, and curriculum scales. Pass `--log-raw-episode` to include unweighted episode rewards.
 
+For example, train with a fixed actor learning rate and a custom run name. [Shared training flags](../README.md#training-overrides)
+
+```bash
+./mjlab-env.sh run python -m rpl_mjlab.learning.train stones \
+  --device cuda:0 --training.num-envs 4096 --training.seed 42 \
+  --training.name stones-tuning --iterations 10000 \
+  --save-interval 500 \
+  --algo.config.schedule fixed --algo.config.actor-learning-rate 0.00002 \
+  --algo.config.num-learning-epochs 4
+```
+
 ## Play
 
 Load the `.pt` file. The default MJLab Viser viewer prints its loopback URL, typically `http://127.0.0.1:8080`. Use `--viewer native` for the desktop MuJoCo viewer or `--headless` for a rollout with an exact step limit and metrics by terrain route.

@@ -12,6 +12,11 @@ import torch
 import torch.distributed as dist
 
 from rpl_mjlab.learning.artifacts import create_run_directory
+from rpl_mjlab.learning.cli import (
+    add_algorithm_arguments,
+    add_training_arguments,
+    apply_algorithm_overrides,
+)
 from rpl_mjlab.learning.environment import ExpertEnv, make_expert_task_cfg
 from rpl_mjlab.learning.ppo_ma import PPOMultiActorCritic
 from rpl_mjlab.learning.presets import EXPERTS, expert_algorithm_settings, make_ppo_config
@@ -24,22 +29,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile", choices=EXPERTS)
     parser.add_argument("--device", default="cuda", help="cpu, cuda, or cuda:N for a single rank")
-    parser.add_argument("--num-envs", type=int, help="Total worlds across ranks (default is the released preset)")
-    parser.add_argument("--iterations", type=int, help="Updates to run (default is the released preset)")
-    parser.add_argument("--seed", type=int)
-    parser.add_argument("--output", type=Path, help="Parent directory for timestamped runs")
-    parser.add_argument("--resume", type=Path, help="Local PPO-MA .pt checkpoint")
-    parser.add_argument("--log-raw-episode", action="store_true", help="Log unweighted episode rewards")
+    add_training_arguments(parser)
+    add_algorithm_arguments(parser, student=False)
     args = parser.parse_args()
 
     preset = EXPERTS[args.profile]
     settings = expert_algorithm_settings()
-    if args.log_raw_episode:
-        settings["log_raw_episode"] = True
-    if args.iterations is not None:
-        settings["num_learning_iterations"] = args.iterations
-    if settings["num_learning_iterations"] < 1:
-        parser.error("--iterations must be positive")
+    apply_algorithm_overrides(parser, args, settings)
     world_size = int(os.environ.get("WORLD_SIZE", 1))
     rank = int(os.environ.get("RANK", 0))
     local_rank = int(os.environ.get("LOCAL_RANK", 0))
@@ -78,12 +74,13 @@ def main() -> None:
 
 
 def _train(args, preset, settings, device, seed, rank, world_size, num_envs, total_envs):
+    name = args.name or preset["name"]
     metadata = {
         "profile": args.profile,
         "terrain": "Simplified",
         "simulator": "mjlab",
         "training": {
-            "name": preset["name"],
+            "name": name,
             "seed": seed,
             "requested_total_num_envs": total_envs,
             "total_num_envs": num_envs * world_size,
@@ -98,11 +95,11 @@ def _train(args, preset, settings, device, seed, rank, world_size, num_envs, tot
     # Only rank zero writes artifacts or creates a run directory.
     if rank == 0:
         root = args.output or Path("logs/ppo_ma") / args.profile
-        output = create_run_directory(root, preset["name"])
+        output = create_run_directory(root, name)
         (output / "config.json").write_text(json.dumps(metadata, indent=2) + "\n")
         logger.info(
             "%s | %d worlds/rank x %d ranks | %d rollout steps | %d iterations | %s",
-            preset["name"], num_envs, world_size, settings["num_steps_per_env"],
+            name, num_envs, world_size, settings["num_steps_per_env"],
             settings["num_learning_iterations"], output,
         )
     if world_size > 1:

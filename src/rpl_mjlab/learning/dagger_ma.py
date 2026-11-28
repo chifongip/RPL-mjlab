@@ -77,18 +77,24 @@ class DAggerMultiActorMoE:
                                   weight_decay=config["actor_optimizer"]["weight_decay"])
             for key, model in self.actors.items()
         }
-        self.schedulers = {
-            key: torch.optim.lr_scheduler.CosineAnnealingLR(
-                opt, T_max=config["num_scheduler_iterations"], **config["scheduler_params"]
-            ) for key, opt in self.optimizers.items()
-        }
+        self.schedulers = {}
+        if config.get("use_scheduler", True):
+            self.schedulers = {
+                key: torch.optim.lr_scheduler.CosineAnnealingLR(
+                    opt, T_max=config["num_scheduler_iterations"], **config["scheduler_params"]
+                )
+                for key, opt in self.optimizers.items()
+            }
         warmup = config["warmup_params"]
-        self.warmup = {
-            key: torch.optim.lr_scheduler.LinearLR(
-                opt, start_factor=warmup["warmup_start_factor"], end_factor=warmup["warmup_end_factor"],
-                total_iters=warmup["warmup_steps"],
-            ) for key, opt in self.optimizers.items()
-        }
+        self.warmup = {}
+        if config.get("use_warmup", True) and warmup["warmup_steps"] > 0:
+            self.warmup = {
+                key: torch.optim.lr_scheduler.LinearLR(
+                    opt, start_factor=warmup["warmup_start_factor"], end_factor=warmup["warmup_end_factor"],
+                    total_iters=warmup["warmup_steps"],
+                )
+                for key, opt in self.optimizers.items()
+            }
         for key in self.keys:
             storage = RolloutStorage(self.env.num_envs, config["num_steps_per_env"], device=self.device)
             for name, groups in self.obs_keys[key].items():
@@ -198,9 +204,9 @@ class DAggerMultiActorMoE:
                 with log.record_learn_time():
                     loss = self._training_step()
                 for key in self.keys:
-                    if it < config["warmup_params"]["warmup_steps"]:
+                    if self.warmup and it < config["warmup_params"]["warmup_steps"]:
                         self.warmup[key].step()
-                    elif it < config["num_scheduler_iterations"]:
+                    elif self.schedulers and it < config["num_scheduler_iterations"]:
                         self.schedulers[key].step()
                     loss[f"actor_learning_rate_{key}"] = self.optimizers[key].param_groups[0]["lr"]
                 if self.is_main_process:
@@ -218,7 +224,9 @@ class DAggerMultiActorMoE:
         checkpoint = torch.load(path, map_location=self.device, weights_only=True)
         for key in self.keys:
             self.actors[key].load_state_dict(checkpoint["actor_model_state_dict"][key])
-            self.optimizers[key].load_state_dict(checkpoint["actor_optimizer_state_dict"][key])
+        if self.config.get("load_optimizer", True):
+            for key in self.keys:
+                self.optimizers[key].load_state_dict(checkpoint["actor_optimizer_state_dict"][key])
         self.iteration = checkpoint["iter"]
         if checkpoint.get("env_state"):
             self.env.load_checkpoint_state(checkpoint["env_state"])
