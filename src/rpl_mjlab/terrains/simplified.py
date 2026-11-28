@@ -100,6 +100,16 @@ def _stairs(body, difficulty, rng, direction):
     count = int(np.ceil((TILE_SIZE - PLATFORM_SIZE) / (2 * step_width)))
     floor = min(0.0, rise * count) - 0.25
     geometry = []
+    if rise > 0:
+        # The raised center can use one solid layer per tread. The layers
+        # fill the same volume as the rings and their full-depth supports.
+        for i in range(count + 1):
+            low = i * step_width
+            high = TILE_SIZE - low
+            bottom = floor if i == 0 else (i - 1) * rise
+            geometry.append(_box(body, (low, low), (high, high), bottom, i * rise, "stair"))
+        return geometry, count * rise
+
     for i in range(count):
         low = i * step_width
         high = TILE_SIZE - low

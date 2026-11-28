@@ -15,7 +15,9 @@ from rpl_mjlab.tasks.simplified_control import make_simplified_terrain
 from rpl_mjlab.terrains.heights import rasterize_heightfield
 from rpl_mjlab.terrains.simplified import (
     HORIZONTAL_SCALE,
+    PLATFORM_SIZE,
     PROFILE_COLUMNS,
+    TILE_SIZE,
     VERTICAL_SCALE,
     build_simplified_tile,
 )
@@ -94,6 +96,16 @@ def check_tiles():
             np.testing.assert_allclose(
                 [n for _, n in samples], [[0, 0, 1]] * 3, atol=1e-6
             )
+            cells = round(TILE_SIZE / HORIZONTAL_SCALE)
+            step_cells = round(0.25 / HORIZONTAL_SCALE)
+            steps = round((TILE_SIZE - PLATFORM_SIZE) / (2 * 0.25))
+            indices = np.arange(cells)
+            edge_distance = np.minimum(indices, cells - 1 - indices)
+            tread = np.minimum(np.minimum.outer(edge_distance, edge_distance) // step_cells, steps)
+            np.testing.assert_array_equal(
+                samples_grid[:cells, :cells], tread * round(rise / VERTICAL_SCALE)
+            )
+            assert len(geoms) == (steps + 3 if direction > 0 else 4 * steps + 3)
         else:
             direction = -1 if route == "slope_up" else 1
             assert height * direction > 0
@@ -126,7 +138,8 @@ def check_tiles():
     return report
 
 
-def check_task(device, num_envs):
+def check_task(device, num_envs, profile):
+    import mujoco_warp as mjw
     import torch
     from mjlab.envs import ManagerBasedRlEnv
     from mjlab.tasks.registry import load_env_cfg
@@ -134,12 +147,15 @@ def check_task(device, num_envs):
     from rpl_mjlab.robots.g1.config import G1
     from rpl_mjlab.tasks.flat_control import foot_contact_forces
 
-    cfg = load_env_cfg("Mjlab-RPL-Control-Simplified-Mixed-Unitree-G1", play=True)
+    cfg = load_env_cfg(f"Mjlab-RPL-Control-Simplified-{profile.title()}-Unitree-G1", play=True)
     cfg.scene.num_envs = num_envs
     started = perf_counter()
     env = ManagerBasedRlEnv(cfg, device=device)
     build_time = perf_counter() - started
     try:
+        broadphase = mjw.BroadphaseType(env.sim.wp_model.opt.broadphase)
+        expected_broadphase = mjw.BroadphaseType.SAP_SEGMENTED if profile == "slopes" else mjw.BroadphaseType.NXN
+        assert broadphase == expected_broadphase
         terrain = env.scene.terrain
         assert terrain.terrain_origins.shape == (10, 20, 3)
         origins = terrain.terrain_origins
@@ -199,6 +215,7 @@ def check_task(device, num_envs):
         return {
             "device": device,
             "worlds": num_envs,
+            "broadphase": broadphase.name,
             "geom_count": env.sim.mj_model.ngeom,
             "build_s": build_time,
         }
@@ -210,12 +227,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", choices=("cpu", "cuda:0"), default="cpu")
     parser.add_argument("--num-envs", type=int, default=20)
+    parser.add_argument("--profile", choices=PROFILE_COLUMNS, default="mixed")
     parser.add_argument("--tiles-only", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     report = {"tiles": check_tiles()}
     if not args.tiles_only:
-        report["task"] = check_task(args.device, args.num_envs)
+        report["task"] = check_task(args.device, args.num_envs, args.profile)
     result = json.dumps(report, indent=2)
     if args.output:
         args.output.write_text(result + "\n")

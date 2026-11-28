@@ -46,7 +46,23 @@ RPL's released distillation preset specifies 1 m connectors. The FAR-FALCON DAgg
 | Slopes in both directions | Replace the rough, sampled pyramid with four smooth inclined faces and a level center platform. Use the released sign and nominal unroughened platform elevation. |
 | Stairs in both directions | Use rectangular rings with level treads, vertical risers, and a level center platform. Use the released nominal difficulty-based rise and tread-width range. Per-riser height offsets and folded mesh corners are removed in this mode. |
 
-At difficulty 0.9, the checked tiles used 36 geoms for stones, 51 for a stair tile, and 7 for a slope tile, including the two connector geoms in each. The same native geometry supplies collision, visibility, and the signed 5 cm by 5 mm RPL height grid. Box footprints write half-open cell ranges, as in the source heightfield. Slope faces are evaluated on the grid and quantized toward zero. The height queries retain the source's lower-cell scan, optional four-neighbor offsets, minimum base clearance samples, maximum foot clearance samples, and world-Z override on stones. [Heightfield implementation](../src/rpl_mjlab/terrains/heights.py) · [CPU and CUDA validation](PHASE_2_VALIDATION.md)
+At difficulty 0.9, the checked tiles use 36 geoms for stones, 51 for ascending stairs, 15 for descending stairs, and 7 for slopes, including the two connector geoms in each. The same native geometry supplies collision, visibility, and the signed 5 cm by 5 mm RPL height grid. Box footprints write half-open cell ranges, as in the source heightfield. Slope faces are evaluated on the grid and quantized toward zero. The height queries retain the source's lower-cell scan, optional four-neighbor offsets, minimum base clearance samples, maximum foot clearance samples, and world-Z override on stones. [Heightfield implementation](../src/rpl_mjlab/terrains/heights.py) · [CPU and CUDA validation](PHASE_2_VALIDATION.md)
+
+### Broadphase at training scale
+
+MuJoCo Warp 4.0.1 sums sweep-and-prune work across all worlds in a signed 32-bit accumulator. With the previous MJLab box layout and 4,096 worlds per GPU, the terrain alone generates about 2.93 billion sweep work items for stones and 13.85 billion for stairs. The resulting overflow drops ground contacts. The mixed atlas also exceeds the limit at 2,048 worlds per GPU.
+
+RPL-MJLab selects Warp's filtered-pair `NXN` broadphase for stones, stairs, and mixed terrain. Slopes continue to use sweep-and-prune. Each descending stair now uses one stacked box per height layer. The boxes fill the same volume as the previous rings, including vertical risers and level treads. The decomposition can affect the contact manifold at box boundaries. The full atlas retains all 200 tiles, route proportions, spawn origins, and world counts. CPU comparisons for seeds 1–4 found identical origins and signed height samples across the full stairs and mixed atlases. [Terrain geometry](../src/rpl_mjlab/terrains/simplified.py) · [Broadphase selection](../src/rpl_mjlab/tasks/simplified_control.py)
+
+The 20-world CPU contact check passed for each profile. It verifies the selected broadphase, upward foot contact in every world, height observations, and individual terrain resets. A paired CPU rollout with the bundled RPL teachers used one world per mixed-atlas route, level 2, seed 1, and 24 steps at a 0.6 m/s command. Both revisions had zero falls and timeouts. Mean forward-velocity error changed by less than 0.001 m/s on each route. One-update stairs PPO and mixed DAgger smoke runs produced finite checkpoints and valid ONNX exports.
+
+The contact check can exercise the production world counts on CUDA before full training.
+
+```bash
+./mjlab-env.sh run python scripts/check_simplified_terrain.py --device cuda:0 --profile stones --num-envs 4096
+./mjlab-env.sh run python scripts/check_simplified_terrain.py --device cuda:0 --profile stairs --num-envs 4096
+./mjlab-env.sh run python scripts/check_simplified_terrain.py --device cuda:0 --profile mixed --num-envs 2048
+```
 
 The exact rough-terrain prototypes and capacity measurements are preserved for comparison. [Experiment archive](ROUGH_TERRAIN_EXPERIMENTS.md)
 

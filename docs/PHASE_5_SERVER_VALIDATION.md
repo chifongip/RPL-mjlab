@@ -2,6 +2,8 @@
 
 The server smoke tests ran on four NVIDIA RTX 6000 Ada GPUs with 49,140 MiB each and driver 590.48.01. They used RPL-MJLab `f5cb7d3`, local editable MJLab `d872bfd`, MuJoCo and MuJoCo Warp 4.0.1, Warp 1.18.0, PyTorch 2.14.0+cu130, and NCCL 2.30.7. All 303 bundled asset checksums passed. [Pinned versions and released-model acceptance](PHASE_5_VALIDATION.md)
 
+The smoke runs verified learner updates and exports. The later collision audit found a sweep-and-prune overflow at these world counts for stones, stairs, and distillation. Use the per-world CUDA contact check for the corrected broadphase before interpreting training curves or throughput at full size. [Broadphase correction and CUDA checks](SIMULATOR_BACKEND_DIFFERENCES.md#broadphase-at-training-scale)
+
 ## Results
 
 Two pilots each ran 80 worlds across four CUDA ranks. The production-size smoke tests kept the released total world counts and used four NCCL ranks. The released eight-rank distillation run uses 1,024 worlds per rank. The server smoke test used 2,048 per rank. Each invocation ran one update over a 24-step rollout. The stones and distillation checkpoints each ran one additional update through the resume entry point.
