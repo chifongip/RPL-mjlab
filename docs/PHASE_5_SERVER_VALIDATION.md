@@ -19,6 +19,43 @@ Both broadphases registered upward contact on all 8,192 feet. The maximum differ
 
 The four-rank smoke runs completed one update each at 16,384 total worlds for stones and stairs and 8,192 for mixed distillation. Aggregate throughput was 88,678, 89,946, and 30,395 transitions/s, respectively. All five training runs recorded finite metrics and weights, the expected optimizer step counts, and valid ONNX exports. [Verification summary and logs](../artifacts/reference/full-size-cuda-broadphase-1d8e0d3/summary.json)
 
+## Rollout profiling
+
+The [rollout profiler](../scripts/profile_rollout.py) runs the learner’s 24-step collection loop on one device without updating weights. It measures wall time after warm-up and synchronizes CUDA at rollout boundaries. Pass `--checkpoint` to profile a trained policy. The probe measures per-rank work. Use a trace of the distributed trainer to include cross-rank waits.
+
+### Reproduce on CUDA
+
+Run the commands from the repository root in a shell with CUDA access. Use 4,096 worlds for one expert rank or 2,048 for one mixed distillation rank in the four-GPU configuration.
+
+```bash
+./mjlab-env.sh run python scripts/check_simplified_terrain.py \
+  --profile stones --device cuda:0 --num-envs 20
+
+nsys profile --trace=cuda,nvtx --cuda-graph-trace=node \
+  --capture-range=cudaProfilerApi --capture-range-end=stop \
+  --sample=none --cpuctxsw=none --output=/tmp/rpl-stones-nxn \
+  ./mjlab-env.sh run python scripts/profile_rollout.py stones \
+  --device cuda:0 --num-envs 4096 --warmup 4 --rollouts 2 --nsys \
+  --output /tmp/rpl-stones-nxn.json
+```
+
+The JSON `stages` report host elapsed times, which can include waits for earlier GPU work. Use the Nsight GPU timeline to attribute CUDA kernel time. Run the Python command without Nsight and `--nsys` for a wall-time baseline.
+
+### Local results
+
+The 20-world stones contact regression passed on the 16 GiB RTX 4090 Laptop GPU. Without Nsight, stones rollouts took a median of 1.612 s at 1,024 worlds and 5.705 s at 4,096 worlds. The CUDA traces used fresh policies and seed 1. Stones used two measured rollouts. Stairs, slopes, and mixed each used one. Percentages divide GPU kernel duration by synchronized rollout wall time under Nsight. [Local CUDA logs and traces](../artifacts/reference/rollout-profile-local-gpu)
+
+| Profile | Worlds | Seconds per rollout | NXN broadphase | Collision narrowphase kernels | Depth rays |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stones PPO | 4,096 | 5.780 | 77% | 1% | — |
+| Stairs PPO | 4,096 | 5.621 | 76% | 1% | — |
+| Slopes PPO | 4,096 | 1.844 | 37% | 6% | — |
+| Mixed DAgger | 2,048 | 5.014 | 36% | 2% | 30% |
+
+In the stones trace, the broadphase ran four times per policy step during integration, once in the post-integration forward pass, and once in the post-reset forward pass on every traced step. The two forward passes accounted for 2.855 s of the 8.869 s spent in broadphase across the two rollouts. [Stones kernel timing](../artifacts/reference/rollout-profile-local-gpu/rpl-local-stones-4096-kernels.json)
+
+Local CPU graph-replay measurements at 20 worlds spent 88% of slopes PPO rollout time and 96% of stones and stairs PPO rollout time in physics substeps and forward passes. In mixed distillation, depth ray casting took 50% and physics took 47%. A separate CPU stones run with `--cpu-eager` attributed 278 of 334 ms per policy step to collision broadphase, 9.8 ms to narrowphase, and 16.9 ms to the constraint solver. The model contained 249,264 filtered `NXN` candidates per world. [Local timing summaries](../artifacts/reference/rollout-profile-cpu)
+
 ## Results
 
 Two pilots each ran 80 worlds across four CUDA ranks. The production-size smoke tests kept the released total world counts and used four NCCL ranks. The released eight-rank distillation run uses 1,024 worlds per rank. The server smoke test used 2,048 per rank. Each invocation ran one update over a 24-step rollout. The stones and distillation checkpoints each ran one additional update through the resume entry point.
