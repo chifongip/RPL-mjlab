@@ -2,7 +2,6 @@
 set -euo pipefail
 
 port_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-mjlab_dir="$port_dir/../mjlab"
 
 usage() {
     cat <<'EOF'
@@ -11,8 +10,9 @@ Usage:
   mjlab-env.sh install [uv pip install options]
   mjlab-env.sh run <venv-command> [args...]
 
-The sibling mjlab checkout supplies the project and lockfile. The virtual
-environment lives in RPL-mjlab/.venv. Set UV_CACHE_DIR to reuse another cache.
+Sync installs RPL-mjlab and its pinned training dependencies into .venv.
+Install refreshes the editable package without changing its dependencies.
+Set UV_CACHE_DIR to reuse another cache.
 EOF
 }
 
@@ -21,11 +21,6 @@ case "${1:-}" in
     sync|install|run) action=$1; shift ;;
     *) usage >&2; exit 2 ;;
 esac
-
-if [[ ! -f "$mjlab_dir/pyproject.toml" || ! -f "$mjlab_dir/uv.lock" ]]; then
-    printf 'The local MJLab project and uv.lock are required at %s\n' "$mjlab_dir" >&2
-    exit 1
-fi
 
 export UV_PROJECT_ENVIRONMENT="$port_dir/.venv"
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$port_dir/.uv-cache}"
@@ -36,7 +31,7 @@ if [[ "$action" == sync ]]; then
         cu130|cu126|cpu) profile=$1; shift ;;
         *) usage >&2; exit 2 ;;
     esac
-    exec uv sync --project "$mjlab_dir" --locked --no-dev --inexact --extra "$profile" "$@"
+    exec uv sync --locked --no-dev --inexact --python '>=3.11,<3.15' --extra "$profile" "$@"
 fi
 
 if [[ "$action" == install ]]; then
@@ -54,4 +49,4 @@ if [[ ! -x "$venv_command" ]]; then
         "$venv_command" >&2
     exit 1
 fi
-exec uv run --project "$mjlab_dir" --no-sync -- "$venv_command" "$@"
+exec "$venv_command" "$@"

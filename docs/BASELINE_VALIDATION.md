@@ -4,7 +4,7 @@
 
 The local UV environment resolved Python 3.13.1, MuJoCo 4.0.1, and PyTorch 2.14.0+cu130. It imported the editable MJLab checkout. MJLab's native flat G1 trainer ran for one iteration with 32 worlds on CPU and on the RTX 4090 Laptop GPU. Each run collected 768 steps and saved a checkpoint. [Setup](../README.md#local-setup) · [CPU run](../logs/rsl_rl/g1_velocity/2026-11-26_11-33-16) · [CUDA run](../logs/rsl_rl/g1_velocity/2026-11-26_11-35-25)
 
-IsaacGym CPU passed all 70 released RPL parity tests. It also completed one iteration for each expert preset at eight worlds and one distillation iteration at 20 worlds. The distillation run loaded both policy bodies for all four teacher routes and reported losses for each route. The runs saved checkpoints and ONNX exports. [Released tests](../../RPL/rpl_training/tests) · [Local reference runs](../artifacts/reference/isaacgym_cpu)
+IsaacGym CPU passed all 70 released RPL parity tests. It also completed one iteration for each expert preset at eight worlds and one distillation iteration at 20 worlds. The distillation run loaded both policy bodies for all four teacher routes and reported losses for each route. The runs saved checkpoints and ONNX exports. [Released tests](https://github.com/amazon-far/RPL/tree/1ca0250ba3745381cfbfb2b72ebcf55e995076da/rpl_training/tests) · [Local reference runs](../artifacts/reference/isaacgym_cpu)
 
 To check the native MJLab trainer from the port repository, run the following after setting up UV. For the CPU variant, append `--gpu-ids None`.
 
@@ -31,8 +31,9 @@ Run these commands from `RPL-mjlab` for the target check. Replace `cpu` with `cu
 Activate the pinned IsaacGym and Holosoma `hsgym` environment and run from `RPL-mjlab`. The capture writes the five release presets, asset and checkpoint hashes, and the joint-control fixture under `artifacts/reference/`. The trace captures the original G1 response for the same test actions. [Capture script](../scripts/capture_reference.py) · [Trace script](../scripts/check_g1_control.py)
 
 ```bash
-export PYTHONPATH="$PWD/../RPL:$PWD/../RPL/thirdparty/holosoma/src/holosoma${PYTHONPATH:+:$PYTHONPATH}"
-python -B scripts/capture_reference.py
+rpl_ref=/absolute/path/to/pinned/RPL
+export PYTHONPATH="$rpl_ref:$rpl_ref/thirdparty/holosoma/src/holosoma${PYTHONPATH:+:$PYTHONPATH}"
+python -B scripts/capture_reference.py --rpl "$rpl_ref"
 python -B scripts/check_g1_control.py isaacgym --device cpu \
   --output artifacts/reference/g1_flat_isaacgym_cpu.json
 ```

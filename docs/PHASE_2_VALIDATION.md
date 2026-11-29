@@ -16,9 +16,9 @@ The fixed-input fixtures test the released numerical rules and per-family settin
 
 ## Pre-PPO review
 
-The source invokes its reset curricula on every control step, including steps without a completed episode. Expert penalty and domain-randomization scales therefore update each step. The episode average, per-world command scales, and terrain levels update on resets. The rollout check exercises both cases. [Source step](../../RPL/thirdparty/holosoma/src/holosoma/holosoma/envs/base_task/base_task.py#L475) · [Port curriculum](../src/rpl_mjlab/tasks/loco_manip.py)
+The source invokes its reset curricula on every control step, including steps without a completed episode. Expert penalty and domain-randomization scales therefore update each step. The episode average, per-world command scales, and terrain levels update on resets. The rollout check exercises both cases. [Source step](https://github.com/amazon-far/holosoma/blob/91647eed1ba82db3b242cd1057035ab76b63c5c0/src/holosoma/holosoma/envs/base_task/base_task.py#L475) · [Port curriculum](../src/rpl_mjlab/tasks/loco_manip.py)
 
-PPO-MA replaces the episode-length tensor when it randomizes initial lengths. Rewards now read the live tensor. A full training reset clears previous episode lengths, timeout flags, and rollout extras before priming with a zero-action step. It redraws the hand-force application ratios and axis weights while preserving the force curriculum scale. The rollout check covers buffer replacement, full-reset state, and retention of the force settings during an individual episode reset. [PPO-MA startup](../../RPL/thirdparty/holosoma/src/holosoma/holosoma/agents/ppo/ppo_ma.py#L240) · [Source force initialization](../../RPL/rpl_training/envs/loco_manip_force_manager.py#L95) · [Rollout check](../scripts/check_accad_motion.py)
+PPO-MA replaces the episode-length tensor when it randomizes initial lengths. Rewards now read the live tensor. A full training reset clears previous episode lengths, timeout flags, and rollout extras before priming with a zero-action step. It redraws the hand-force application ratios and axis weights while preserving the force curriculum scale. The rollout check covers buffer replacement, full-reset state, and retention of the force settings during an individual episode reset. [PPO-MA startup](https://github.com/amazon-far/holosoma/blob/91647eed1ba82db3b242cd1057035ab76b63c5c0/src/holosoma/holosoma/agents/ppo/ppo_ma.py#L240) · [Source force initialization](https://github.com/amazon-far/RPL/blob/1ca0250ba3745381cfbfb2b72ebcf55e995076da/rpl_training/envs/loco_manip_force_manager.py#L95) · [Rollout check](../scripts/check_accad_motion.py)
 
 The expert and distillation rollout regressions passed on CPU and CUDA. The 70 released reference tests passed again.
 
@@ -36,7 +36,7 @@ Phase 3 verified the effective episode-tracker horizon by instantiating the rele
 | Rewards | Use `extras["rewards_ma"]` for the lower and upper body. The returned rewards already include the 20 ms control period. |
 | Checkpoints | Port the released episode tracker and penalty state, including suppression of the next tracker update after restore. Verify curriculum synchronization across ranks. |
 
-[Released input groups](../../RPL/rpl_training/config_values/algo.py) · [Released checkpoint behavior](../../RPL/thirdparty/holosoma/src/holosoma/holosoma/envs/locomotion/locomotion_manager.py#L319) · [MJLab task environment](../src/rpl_mjlab/tasks/environment.py)
+[Released input groups](https://github.com/amazon-far/RPL/blob/1ca0250ba3745381cfbfb2b72ebcf55e995076da/rpl_training/config_values/algo.py) · [Released checkpoint behavior](https://github.com/amazon-far/holosoma/blob/91647eed1ba82db3b242cd1057035ab76b63c5c0/src/holosoma/holosoma/envs/locomotion/locomotion_manager.py#L319) · [MJLab task environment](../src/rpl_mjlab/tasks/environment.py)
 
 ## Reproduce with saved fixtures
 

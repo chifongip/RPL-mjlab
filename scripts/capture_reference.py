@@ -148,7 +148,7 @@ def capture_joint_control(experiment) -> dict:
 def main() -> None:
     project = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rpl", type=Path, default=project.parent / "RPL")
+    parser.add_argument("--rpl", required=True, type=Path, help="pinned RPL checkout with its Holosoma submodule")
     parser.add_argument("--output", type=Path, default=project / "artifacts/reference")
     args = parser.parse_args()
     rpl = args.rpl.resolve()

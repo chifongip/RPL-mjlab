@@ -5,17 +5,18 @@ from __future__ import annotations
 import argparse
 from collections import deque
 import json
+import os
 from pathlib import Path
 
-import mujoco
-import numpy as np
-import yaml
+os.environ.setdefault("MUJOCO_GL", "egl")
 
-from release_onnx import StudentOnnx
-from rpl_sim2sim.image_server import ImageServer, MujocoCamera
+import mujoco  # noqa: E402
+import numpy as np  # noqa: E402
 
-ASSETS = Path(__file__).resolve().parents[1] / "src/rpl_mjlab/assets"
-RELEASE = ASSETS.parents[2].parent / "RPL/rpl_sim2sim"
+from release_onnx import StudentOnnx  # noqa: E402
+from rpl_mjlab.sim2sim.image_server import ImageServer, MujocoCamera  # noqa: E402
+from rpl_mjlab.sim2sim.run_sim import load_config  # noqa: E402
+
 STAND = np.array((-0.1, 0, 0, 0.3, -0.2, 0) * 2 + (0,) * 17)
 
 
@@ -40,8 +41,8 @@ def scene_observation(data, action, velocity, depth, state_history, depth_histor
 
 
 def run(args, model_path):
-    config = yaml.safe_load((RELEASE / "config/loco_manip_cam.yaml").read_text())
-    xml = ASSETS / "sim2sim/scene_g1_29dof_terrains_freebase_real.xml"
+    config = load_config()
+    xml = Path(config["ROBOT_SCENE"])
     model = mujoco.MjModel.from_xml_path(str(xml))
     data = mujoco.MjData(model)
     model.opt.timestep = config["SIMULATE_DT"]
@@ -121,7 +122,7 @@ def run(args, model_path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path, help="Released or migrated student ONNX")
-    parser.add_argument("--onnx-python", type=Path, required=True)
+    parser.add_argument("--onnx-python", type=Path, help="optional Python for a separate ONNX Runtime worker")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=250)
     parser.add_argument("--stand-steps", type=int, default=50)

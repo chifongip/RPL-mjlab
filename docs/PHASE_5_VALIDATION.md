@@ -18,7 +18,7 @@ Both ONNX files accept 5,761 lower-body and 575 upper-body inputs, and their joi
 
 The headless harness exercised the bundled physics scene, release depth renderer and post-processing, observation packing, and PD control with scripted commands. A local pipe connected the harness to ONNX Runtime. The four teacher actors were also checked against Holosoma on fixed inputs in Phase 4. [ONNX check](../scripts/check_release_exports.py) · [Headless scene check](../scripts/check_release_sim2sim.py) · [Teacher parity](PHASE_4_VALIDATION.md#validation)
 
-The end-to-end test of a fully trained MJLab student remains pending. It uses the original viewer and policy launchers, Unitree DDS, and shared-memory depth. [End-to-end procedure](STUDENT_TRAIN_AND_SIM2SIM.md#end-to-end-test-in-the-original-rpl-application)
+The end-to-end test of a fully trained MJLab student remains pending. The migrated viewer and policy use Unitree DDS and shared-memory depth. [End-to-end procedure](STUDENT_TRAIN_AND_SIM2SIM.md#run-sim2sim)
 
 ## Matched closed-loop comparison
 
@@ -48,11 +48,11 @@ The release's loco-manipulation episode ceiling is 501 steps. IsaacGym stores it
 
 The first GPU comparison exposed 35 teacher early terminations in MJLab and 1 in IsaacGym. The before-fix Warp probe reached a speed ratio of 1.98e7 with 16 early terminations over 80 control steps. Its first recorded extreme was a wrist at 4,883 rad/s with 26 active constraints and hand forces of approximately −19 and −14 N. A larger constraint workspace and the CG diagnostic reproduced extreme speeds. Removing the applied hand forces brought the same probe's peak ratio to 1.11 and early terminations to zero. [Diagnostic probe](../scripts/probe_release_instability.py)
 
-The port cleared its application points to zero on a full reset. It then converted those points to world-space moments after spawning the robot, which made the first lever arm depend on where the tile sat in the atlas. The released force manager passes environment-space positions to IsaacGym. The Warp implementation now refreshes its world-space points from the spawned hand poses before the warm-up. The corrected probe retained the default Newton solver and 256-constraint capacity. Its maximum warm-up lever arm was 8.4 cm, peak speed ratio was 1.13, and it recorded zero early terminations. CPU expert and distillation regressions inspect the application points before the first force calculation. [Reset implementation](../src/rpl_mjlab/tasks/environment.py) · [Released force manager](../../RPL/rpl_training/envs/loco_manip_force_manager.py)
+The port cleared its application points to zero on a full reset. It then converted those points to world-space moments after spawning the robot, which made the first lever arm depend on where the tile sat in the atlas. The released force manager passes environment-space positions to IsaacGym. The Warp implementation now refreshes its world-space points from the spawned hand poses before the warm-up. The corrected probe retained the default Newton solver and 256-constraint capacity. Its maximum warm-up lever arm was 8.4 cm, peak speed ratio was 1.13, and it recorded zero early terminations. CPU expert and distillation regressions inspect the application points before the first force calculation. [Reset implementation](../src/rpl_mjlab/tasks/environment.py) · [Released force manager](https://github.com/amazon-far/RPL/blob/1ca0250ba3745381cfbfb2b72ebcf55e995076da/rpl_training/envs/loco_manip_force_manager.py)
 
 ## Terrain-progress reward correction
 
-The live reward audit found that the distillation progress reward contributed 0.100 per control step in MJLab and 0.010 in IsaacGym under the fixed terrain levels. The port's adapter supplied the active levels and omitted the atlas row count, so the pinned equation fell back to a divisor of one. The adapter now supplies the ten-row atlas size. A rerun measured 0.010 in MJLab. The expert and distillation CPU regressions check the respective released global and per-world formulas at nonzero terrain levels through the live reward manager. [Reward adapter](../src/rpl_mjlab/tasks/rewards.py) · [Released equation](../../RPL/rpl_training/terms/reward.py) · [Pre-fix audit](../artifacts/reference/phase5/before-terrain-reward-fix) · [Corrected audit](../artifacts/reference/phase5/mjlab-reward-audit.json)
+The live reward audit found that the distillation progress reward contributed 0.100 per control step in MJLab and 0.010 in IsaacGym under the fixed terrain levels. The port's adapter supplied the active levels and omitted the atlas row count, so the pinned equation fell back to a divisor of one. The adapter now supplies the ten-row atlas size. A rerun measured 0.010 in MJLab. The expert and distillation CPU regressions check the respective released global and per-world formulas at nonzero terrain levels through the live reward manager. [Reward adapter](../src/rpl_mjlab/tasks/rewards.py) · [Released equation](https://github.com/amazon-far/RPL/blob/1ca0250ba3745381cfbfb2b72ebcf55e995076da/rpl_training/terms/reward.py) · [Pre-fix audit](../artifacts/reference/phase5/before-terrain-reward-fix) · [Corrected audit](../artifacts/reference/phase5/mjlab-reward-audit.json)
 
 ## Training smoke tests
 
@@ -60,11 +60,12 @@ The source passed 70 training tests and eight standalone policy and simulation t
 
 ## Reproduce
 
-The workspace stores raw traces, summaries, and logs in `artifacts/reference/phase5/`. Run from `RPL-mjlab` with the local UV environment and the pinned reference environments. `isaac_prefix`, `mujoco_prefix`, and `inference_python` denote the installed `hsgym` and `rplmujoco` environment directories and the `rplinference/bin/python` executable.
+The workspace stores raw traces, summaries, and logs in `artifacts/reference/phase5/`. Set `rpl_ref` and `isaac_prefix` to the pinned RPL checkout and the `hsgym` environment for the IsaacGym comparison. Install the RPL-MJLab training and sim2sim environments. [Sim2sim setup](STUDENT_TRAIN_AND_SIM2SIM.md#run-sim2sim)
 
 ```bash
 mkdir -p artifacts/reference
 out=$(mktemp -d artifacts/reference/phase5-rerun.XXXXXX)
+inference_python="$PWD/sim2sim/.venv/bin/python"
 for seed in 1 7; do
   for policy in teacher holosoma original; do
     name="$policy-seed$seed"
@@ -72,7 +73,7 @@ for seed in 1 7; do
       --policy "$policy" --seed "$seed" --onnx-python "$inference_python" \
       --capture "$out/mjlab-$name-observations.npz" --output "$out/mjlab-$name.json"
     OMP_NUM_THREADS=2 LD_LIBRARY_PATH="$isaac_prefix/lib" \
-      PYTHONPATH="../RPL:../RPL/thirdparty/holosoma/src/holosoma" \
+      PYTHONPATH="$rpl_ref:$rpl_ref/thirdparty/holosoma/src/holosoma" \
       "$isaac_prefix/bin/python" -B scripts/evaluate_release.py --backend isaacgym \
       --policy "$policy" --seed "$seed" --output "$out/isaacgym-$name.json"
   done
@@ -95,14 +96,12 @@ OMP_NUM_THREADS=2 ./mjlab-env.sh run python -m rpl_mjlab.learning.distill \
   --output "$out/exports.json"
 
 for policy in holosoma original; do
-  MUJOCO_GL=egl LD_LIBRARY_PATH="$mujoco_prefix/lib" PYTHONPATH=../RPL \
-    "$mujoco_prefix/bin/python" -B scripts/check_release_sim2sim.py \
+  ./sim2sim-env.sh run python -B scripts/check_release_sim2sim.py \
     "src/rpl_mjlab/assets/sim2sim/models/rpl_${policy}_model_19999.onnx" \
-    --onnx-python "$inference_python" --output "$out/sim2sim-$policy.json"
+    --output "$out/sim2sim-$policy.json"
 done
 
-MUJOCO_GL=egl LD_LIBRARY_PATH="$mujoco_prefix/lib" PYTHONPATH=../RPL \
-  "$mujoco_prefix/bin/python" -B scripts/check_release_sim2sim.py \
-  "$out/holosoma-port-reexport.onnx" --onnx-python "$inference_python" \
+./sim2sim-env.sh run python -B scripts/check_release_sim2sim.py \
+  "$out/holosoma-port-reexport.onnx" \
   --output "$out/sim2sim-port-reexport.json"
 ```

@@ -1,6 +1,6 @@
 # Phase 4 · DAgger-MA depth student
 
-The local MJLab task now distills the four released terrain teachers into a dual-depth student. It uses the approved **Simplified** terrain atlas. Both body policies train with the released supervised loss. The student supplies the actions used to advance the simulator, and the frozen terrain-routed teachers supply the target actions. [RPL experiment](../../RPL/rpl_training/config_values/experiment.py) · [Pinned DAgger-MA](../../RPL/thirdparty/holosoma/src/holosoma/holosoma/agents/dagger/dagger_ma_moe.py)
+The local MJLab task now distills the four released terrain teachers into a dual-depth student. It uses the approved **Simplified** terrain atlas. Both body policies train with the released supervised loss. The student supplies the actions used to advance the simulator, and the frozen terrain-routed teachers supply the target actions. [RPL experiment](https://github.com/amazon-far/RPL/blob/1ca0250ba3745381cfbfb2b72ebcf55e995076da/rpl_training/config_values/experiment.py) · [Pinned DAgger-MA](https://github.com/amazon-far/holosoma/blob/91647eed1ba82db3b242cd1057035ab76b63c5c0/src/holosoma/holosoma/agents/dagger/dagger_ma_moe.py)
 
 ## Source contract
 
@@ -13,7 +13,7 @@ The local MJLab task now distills the four released terrain teachers into a dual
 | Temporal processing | Capture runs at 10 Hz. Depth noise, dropout, shared terrain-biased occlusion, clipping, bicubic antialiased resize to 48×27, and the two-frame delay follow the source. Camera delay clears for reset worlds. The two-frame observation history is retained and each world's five-step push counter restarts on reset. |
 | Student update | The lower model uses separate camera CNNs, 32 channel tokens, velocity-conditioned camera masking, and the released vision transformer. The upper model is an MLP. Each policy uses MSE with Adam, 24 steps per rollout, five epochs, four minibatches, 100 iterations of linear warmup, and the released cosine schedule. |
 
-The checkpoint stores both actor and optimizer states and the environment episode tracker. Resume reloads the teachers from the supplied routes. It uses the saved iteration label and the source's scheduler construction and optimizer-only restore, which can change the effective learning rate after resume during warmup. Output includes matching opset-14 ONNX student policies. [Source checkpoint and schedule](../../RPL/thirdparty/holosoma/src/holosoma/holosoma/agents/dagger/dagger_ma.py) · [MJLab learner](../src/rpl_mjlab/learning/dagger_ma.py)
+The checkpoint stores both actor and optimizer states and the environment episode tracker. Resume reloads the teachers from the supplied routes. It uses the saved iteration label and the source's scheduler construction and optimizer-only restore, which can change the effective learning rate after resume during warmup. Output includes matching opset-14 ONNX student policies. [Source checkpoint and schedule](https://github.com/amazon-far/holosoma/blob/91647eed1ba82db3b242cd1057035ab76b63c5c0/src/holosoma/holosoma/agents/dagger/dagger_ma.py) · [MJLab learner](../src/rpl_mjlab/learning/dagger_ma.py)
 
 ## Validation
 

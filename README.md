@@ -1,20 +1,21 @@
 # RPL-MJLab
 
-This repository ports Unitree G1 RPL training from IsaacGym to local MJLab. Train PPO-MA teachers on the **Simplified** stones, slopes, and stairs, then distill a DAgger-MA depth student. The original `RPL/rpl_sim2sim` application is the end-to-end test for the trained student's ONNX export. [Migration plan](MIGRATION_PLAN.md)
+Train Unitree G1 PPO-MA teachers in MJLab on the **Simplified** stones, slopes, and stairs. Distill a DAgger-MA depth student, then run its ONNX export on the released MuJoCo course. The training and sim2sim workflows run from a single RPL-MJLab checkout. [Migration plan](MIGRATION_PLAN.md)
 
 ## Local setup
 
-Place the pinned `mjlab` checkout beside `RPL-mjlab`. The wrapper uses its lockfile and creates `RPL-mjlab/.venv`. Keep the pinned `RPL` checkout and its Holosoma submodule alongside it for reference runs and the original sim2sim application. [Pinned revisions](MIGRATION_PLAN.md#pinned-references)
-
-Run from `RPL-mjlab`.
+Run from `RPL-mjlab` with UV installed. The wrapper uses this repository's `uv.lock` and installs the pinned MJLab revision and the RPL task package into `.venv`. [Pinned revisions](MIGRATION_PLAN.md#pinned-references)
 
 ```bash
 ./mjlab-env.sh sync cu130
-./mjlab-env.sh install
 ./mjlab-env.sh run python -B scripts/check_simplified_terrain.py --device cuda:0 --num-envs 22
 ```
 
 The wrapper also supports `sync cu126` and `sync cpu`. Use `--device cpu` for the CPU test. Run `./mjlab-env.sh run list-envs --keyword RPL` to list the registered control-validation tasks. Full RPL task rollouts use `RplEnv` with `make_loco_manip_cfg`. [Control tasks](src/rpl_mjlab/tasks/simplified_control.py) · [RPL task factory](src/rpl_mjlab/tasks/loco_manip.py) · [Phase 2 checks](docs/PHASE_2_VALIDATION.md)
+
+### Sim2sim quick start
+
+On Linux x86-64, run `./sim2sim-env.sh setup` with UV installed. This creates `sim2sim/.venv` for playback alongside the training `.venv`. Start `./sim2sim-env.sh sim` in one terminal and `./sim2sim-env.sh policy` in another. The default policy uses the bundled Holosoma student ONNX export and the simulator reads an Xbox controller. [Keyboard controls, custom exports, and validation](docs/STUDENT_TRAIN_AND_SIM2SIM.md#run-sim2sim)
 
 ## Training and playback
 
@@ -23,11 +24,11 @@ The wrapper also supports `sync cu126` and `sync cpu`. Use `--device cpu` for th
 | Train PPO-MA teachers | MJLab | Teacher `.pt` for each terrain preset | [Train teachers](docs/TEACHER_TRAIN_AND_PLAY.md#train) |
 | Play the trained teachers | MJLab viewer or headless | Teacher `.pt` | [Play teachers](docs/TEACHER_TRAIN_AND_PLAY.md#play) |
 | Distill the DAgger-MA student | MJLab | Student `.pt` for resume and `.onnx` for playback | [Distill the student](docs/STUDENT_TRAIN_AND_SIM2SIM.md#distill-in-mjlab) |
-| Test the trained student end to end | Original `RPL/rpl_sim2sim` | Student `.onnx` | [End-to-end test](docs/STUDENT_TRAIN_AND_SIM2SIM.md#end-to-end-test-in-the-original-rpl-application) |
+| Test the trained student end to end | RPL-MJLab sim2sim | Student `.onnx` | [End-to-end test](docs/STUDENT_TRAIN_AND_SIM2SIM.md#run-sim2sim) |
 
 Both trainers print the run directory at startup. Each run creates a `YYYYMMDD_HHMMSS-<run-name>-locomotion` directory in UTC under the `--output` parent. The run name defaults to the preset name. Runs that start in the same second get distinct directories.
 
-Local and server smoke tests are complete, including headless MuJoCo checks with the released students. Full training and the end-to-end test with a newly trained student are pending. [Headless results](docs/PHASE_5_VALIDATION.md) · [Four-GPU results](docs/PHASE_5_SERVER_VALIDATION.md)
+Local and server smoke tests cover training, headless MuJoCo playback, and loopback DDS with a smoke-trained student. Full training and an interactive traversal with the final student are pending. [Sim2sim results](MIGRATION_PLAN.md#standalone-setup-and-sim2sim-validation) · [Four-GPU results](docs/PHASE_5_SERVER_VALIDATION.md)
 
 ### Training overrides
 
@@ -69,5 +70,6 @@ The checkpoint interval defaults to 100 iterations. Both trainers also save at t
 | [`src/rpl_mjlab/tasks`](src/rpl_mjlab/tasks) | Task configuration, environment lifecycle, observations, commands, and rewards. |
 | [`src/rpl_mjlab/terrains`](src/rpl_mjlab/terrains) | Simplified terrain geometry, height sampling, and terrain rays. |
 | [`src/rpl_mjlab/learning`](src/rpl_mjlab/learning) | Expert and distillation presets, PPO-MA and DAgger-MA trainers, task adapter, and artifacts. |
+| [`src/rpl_mjlab/sim2sim`](src/rpl_mjlab/sim2sim) | MuJoCo playback, Unitree DDS bridge, dual-depth publishing, and ONNX policy. |
 | [`src/rpl_mjlab/_vendor`](src/rpl_mjlab/_vendor) | Pinned sampling, rewards, policy, and camera components with provenance and licenses. |
-| [`scripts`](scripts) and [`tests/fixtures`](tests/fixtures) | CPU and GPU checks and the checked-in joint-control fixture. |
+| [`scripts`](scripts) and [`tests`](tests) | CPU and GPU checks, sim2sim tests, and the checked-in joint-control fixture. |

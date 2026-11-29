@@ -20,9 +20,11 @@ class StudentOnnx:
     def __init__(self, path, onnx_python=None):
         self.process = None
         if onnx_python is not None:
-            exe = Path(onnx_python).resolve()
+            exe = Path(os.path.abspath(onnx_python))
             lib = exe.parent.parent / "lib"
             child_env = os.environ.copy()
+            child_env.pop("PYTHONPATH", None)
+            child_env["PYTHONNOUSERSITE"] = "1"
             old_library_path = child_env.get("LD_LIBRARY_PATH")
             child_env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (str(lib), old_library_path)))
             self.process = subprocess.Popen(

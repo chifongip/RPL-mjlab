@@ -2,6 +2,12 @@ reward.py contains the reward equations from
 https://github.com/amazon-far/RPL (source checkout 1ca0250ba3745381cfbfb2b72ebcf55e995076da).
 The local migration changes simulator and tensor helper imports.
 
+The sim2sim application in ../../sim2sim and the configuration in
+../../assets/sim2sim/loco_manip_cam.yaml are adapted from rpl_sim2sim at the
+same pinned RPL revision. The migration updates imports, packaged asset paths,
+symbolic arm kinematics, and renderer and shared-memory ownership.
+Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
 locomotion_rewards.py contains selected functions from the pinned Holosoma
 source checkout 91647eed1ba82db3b242cd1057035ab76b63c5c0.
 The Holosoma license is shipped in ../holosoma/LICENSE.

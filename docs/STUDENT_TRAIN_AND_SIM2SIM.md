@@ -1,6 +1,6 @@
 # Train the depth student and test it in RPL sim2sim
 
-Train the student in `RPL-mjlab` and load its ONNX export in the pinned `RPL/rpl_sim2sim` application. The student uses PPO-MA teacher checkpoints as training targets. Use the MJLab teacher playback guide to check those `.pt` checkpoints before distillation. [Teacher train and play](TEACHER_TRAIN_AND_PLAY.md) · [Pinned checkouts](../MIGRATION_PLAN.md#pinned-references)
+Train the student in `RPL-mjlab` and load its ONNX export in the bundled MuJoCo sim2sim application. The student uses PPO-MA teacher checkpoints as training targets. Use the MJLab teacher playback guide to check those `.pt` checkpoints before distillation. [Teacher train and play](TEACHER_TRAIN_AND_PLAY.md) · [Pinned references](../MIGRATION_PLAN.md#pinned-references)
 
 ## Distill in MJLab
 
@@ -40,24 +40,51 @@ TensorBoard records weighted episode rewards, terrain levels, and curriculum sca
 
 The original RPL flag `--algo.config.ckpt-teacher` is an alias for `--teacher-root`. Use `--algo.config.ckpt-teacher-wandb.slopes URI` for a per-route override in the same syntax. To run without linear warmup or cosine decay, pass `--algo.config.use-warmup False` or `--algo.config.use-scheduler False`, respectively. [Shared training flags](../README.md#training-overrides)
 
-## End-to-end test in the original RPL application
+## Run sim2sim
 
-**Pending for a fully trained MJLab student.** Phase 5 passed the headless MuJoCo scene check with the shipped students and the re-exported Holosoma weights. The end-to-end test uses the released viewer and policy processes, Unitree SDK2 over DDS for robot state and motor commands, and shared memory for the front and rear depth cameras. [Headless results](PHASE_5_VALIDATION.md#inference-and-standalone-results)
+The viewer and policy run as two processes on the same host. The simulator publishes robot state and receives motor commands over loopback DDS. The front and rear cameras publish depth through shared memory.
 
-Use the pinned `RPL` checkout on the host that will run both processes. If the release's `rplmujoco` and `rplinference` environments are missing, run `bash rpl_sim2sim/setup_env.sh` from `RPL` as described in the release. If the student was trained on the server, copy its `.onnx` to the playback host and use its absolute path. [Released setup and controls](../../RPL/README.md#sim2sim-mujoco)
-
-Start the simulator from the `RPL` root in the first terminal.
+From `RPL-mjlab` on Linux x86-64, use UV to sync `sim2sim/.venv` from its own lockfile. The playback environment uses Python 3.10 for the released Cyclone DDS wheel and MuJoCo 3.17.0. Training continues to use the root `.venv` and its MJLab lockfile. [Setup script](../sim2sim-env.sh) · [Playback dependencies](../sim2sim/pyproject.toml)
 
 ```bash
-bash rpl_sim2sim/run_sim.sh
+./sim2sim-env.sh setup
 ```
 
-From the `RPL` root in a second terminal, load the trained student.
+Start the simulator in the first terminal. Plug an Xbox controller into the simulator host, or add `--no-joystick` for keyboard control.
 
 ```bash
-bash rpl_sim2sim/run_policy.sh --task.model-path "/absolute/path/to/model_19999.onnx"
+./sim2sim-env.sh sim
 ```
 
-For keyboard control, pass `--no-joystick` to the simulator and `--task.velocity-input keyboard --task.state-input keyboard` to the policy. Press `9` in the MuJoCo window to release the band. Start the policy with `Start` on the gamepad or `]` on the keyboard, then switch to walking with `R2` or `=`. [Released start sequence and controls](../../RPL/README.md#3-walk)
+In a second terminal, launch the policy with the bundled Holosoma export or with the ONNX file from a distillation run.
 
-For acceptance, confirm that the policy receives live views from both depth cameras, the robot responds to stand and walk commands, and it completes a recorded route on the released terrain course. Record the student checkpoint and ONNX hash, both terminal logs, the route and commands, and any falls or transport errors. The simulator can record video with `R` in the MuJoCo window.
+```bash
+./sim2sim-env.sh policy
+./sim2sim-env.sh policy --task.model-path /absolute/path/to/model_19999.onnx
+```
+
+For keyboard control, pair `sim --no-joystick` with `policy --task.velocity-input keyboard --task.state-input keyboard`. Press `9` in the MuJoCo window to release the elastic band. Start the policy, then switch to walking. The policy prints the control guide at startup.
+
+| Action | Xbox controller | Policy terminal |
+| --- | --- | --- |
+| Initialize pose | `A` + `X` | `i` |
+| Start policy | `Start` | `]` |
+| Toggle standing and walking | `R2` | `=` |
+| Drive | Left stick for forward speed, right stick for yaw | `w`/`s`/`a`/`d` and `q`/`e` |
+| Zero velocity | `L2` | `z` |
+| Stop policy | `B` + `Y` | `o` |
+
+In the MuJoCo window, `7` and `8` adjust the band length, `3` through `6` move its anchor, and `R` toggles recording to `logs/sim2sim/simulation.mp4`. Use `sim --help` and `policy --help` for other launch options.
+
+## Validate sim2sim
+
+Run the packaged scene, depth processing, and inference tests from `RPL-mjlab`.
+
+```bash
+./sim2sim-env.sh run python -m pytest -q tests/sim2sim
+./sim2sim-env.sh run python scripts/check_release_sim2sim.py \
+  src/rpl_mjlab/assets/sim2sim/models/rpl_holosoma_model_19999.onnx \
+  --output logs/sim2sim/headless.json
+```
+
+For acceptance of a fully trained student, confirm that the policy receives live views from both depth cameras, the robot responds to stand and walk commands, and it completes a recorded route. Record the student checkpoint and ONNX hash, both terminal logs, the route and commands, and any falls or transport errors.
