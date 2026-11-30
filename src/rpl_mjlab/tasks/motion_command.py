@@ -17,6 +17,7 @@ class UpperBodyMotionCfg(CommandTermCfg):
     resampling_time_range: tuple[float, float] = (10.0, 10.0)
     evaluate: bool = False
     initial_scale: float = 0.0
+    loop_motion: bool = False
 
     def build(self, env):
         return UpperBodyMotionTerm(self, env)
@@ -36,6 +37,7 @@ class UpperBodyMotionTerm(CommandTerm):
             self.robot.data.default_joint_pos[:, self.joint_ids],
             env.step_dt,
             evaluate=cfg.evaluate,
+            loop_motion=cfg.loop_motion,
         )
 
     @property

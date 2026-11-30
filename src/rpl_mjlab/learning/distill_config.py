@@ -20,8 +20,8 @@ def _depth_frame(env):
     return env.depth_camera.observations()
 
 
-def make_distill_task_cfg(num_envs, seed, camera, rank=0):
-    cfg = make_loco_manip_cfg("mixed", distill=True)
+def make_distill_task_cfg(num_envs, seed, camera, rank=0, *, mid_terrain_stop=False):
+    cfg = make_loco_manip_cfg("mixed", distill=True, mid_terrain_stop=mid_terrain_stop)
     cfg.scene.num_envs = num_envs
     cfg.seed = seed + rank
     cfg.randomization_seed = seed

@@ -25,13 +25,28 @@ def _terrain_curriculum(env, env_ids):
     if env_ids.numel() == 0:
         return
     terrain = env.scene.terrain
-    locomotion = env.command_manager.get_command(LOCOMOTION_COMMAND)[env_ids, :2]
-    motion = env.command_manager.get_term(UPPER_BODY_COMMAND).motion
+    locomotion_term = env.command_manager.get_term(LOCOMOTION_COMMAND)
     displacement = _root_qpos(env)[env_ids, :2] - terrain.env_origins[env_ids, :2]
     distance = displacement.norm(dim=1)
-    move_up = (distance > TILE_SIZE * 0.3125) & env.termination_manager.time_outs[env_ids]
-    remaining_time = (MOTION_DURATION - motion.start[env_ids]).clamp_min(0.0)
-    move_down = (distance < locomotion.norm(dim=1) * remaining_time * 0.5) & ~move_up
+    timed_out = env.termination_manager.time_outs[env_ids]
+    if locomotion_term.cfg.mid_terrain_stop:
+        expected_dist = locomotion_term.expected_walk_distance[env_ids]
+        stop_steps = locomotion_term.mid_terrain_stop_steps[env_ids]
+        fell = env.termination_manager.terminated[env_ids] & ~timed_out
+        move_up = timed_out & (
+            (distance > TILE_SIZE * 0.3125)
+            | ((expected_dist > 1.5) & (distance > expected_dist * 0.65) & (stop_steps >= 50))
+        )
+        move_down = (
+            ((expected_dist > 0.5) & (distance < expected_dist * 0.5))
+            | (fell & (stop_steps > 0))
+        ) & ~move_up
+    else:
+        locomotion = env.command_manager.get_command(LOCOMOTION_COMMAND)[env_ids, :2]
+        motion = env.command_manager.get_term(UPPER_BODY_COMMAND).motion
+        move_up = (distance > TILE_SIZE * 0.3125) & timed_out
+        remaining_time = (MOTION_DURATION - motion.start[env_ids]).clamp_min(0.0)
+        move_down = (distance < locomotion.norm(dim=1) * remaining_time * 0.5) & ~move_up
     terrain.update_env_origins(env_ids, move_up, move_down)
     return terrain.terrain_levels.float().mean()
 
@@ -90,7 +105,7 @@ def _episode_length_curriculum(env, env_ids, distill):
     return average
 
 
-def make_loco_manip_cfg(profile: Profile, *, distill: bool = False):
+def make_loco_manip_cfg(profile: Profile, *, distill: bool = False, mid_terrain_stop: bool = False):
     """Configure the migrated loco-manipulation terms for RplEnv validation."""
     cfg = RplEnvCfg(**vars(make_simplified_control_cfg(profile)))
     cfg.spatial_broadphase = True
@@ -99,8 +114,12 @@ def make_loco_manip_cfg(profile: Profile, *, distill: bool = False):
     # LeggedRobotLocoManipManager overrides BaseTask's reset and never advances
     # the keyed randomization episode counter.
     cfg.actions["joint_control"].increment_episode_count = False
-    cfg.commands[LOCOMOTION_COMMAND] = RplLocomotionCfg(distill=distill)
-    cfg.commands[UPPER_BODY_COMMAND] = UpperBodyMotionCfg()
+    cfg.commands[LOCOMOTION_COMMAND] = RplLocomotionCfg(
+        distill=distill,
+        resampling_time_range=(4.0, 6.0) if mid_terrain_stop else (10.0, 10.0),
+        mid_terrain_stop=mid_terrain_stop,
+    )
+    cfg.commands[UPPER_BODY_COMMAND] = UpperBodyMotionCfg(loop_motion=mid_terrain_stop)
     cfg.terminations["motion_end"] = TerminationTermCfg(func=motion_ends, time_out=True)
     set_loco_manip_observations(
         cfg, distill=distill, height_noise=0.1 if profile in ("stones", "slopes") else 0.0

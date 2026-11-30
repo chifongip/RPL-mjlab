@@ -125,8 +125,13 @@ class RplEnv(ManagerBasedRlEnv):
                 self.event_manager.apply(mode=mode, dt=self.step_dt)
         if self.hand_forces is not None:
             locomotion = self.command_manager.get_term(LOCOMOTION_COMMAND)
-            if not locomotion.cfg.evaluate and locomotion.interval > 0:
-                resample = (self.episode_length_buf % locomotion.interval == 0).nonzero(as_tuple=True)[0]
+            force_interval = (
+                int(round(10.0 / self.step_dt))
+                if locomotion.cfg.mid_terrain_stop
+                else locomotion.interval
+            )
+            if not locomotion.cfg.evaluate and force_interval > 0:
+                resample = (self.episode_length_buf % force_interval == 0).nonzero(as_tuple=True)[0]
                 self.hand_forces.resample(resample)
 
         self.reset_buf = self.termination_manager.compute()
@@ -285,6 +290,8 @@ class RplEnv(ManagerBasedRlEnv):
             "apply_force_scale": self.hand_forces.scale.mean(),
             "action_clip_frac": control.action_clip_fraction(),
         }
+        if locomotion.cfg.mid_terrain_stop:
+            metrics["mid_terrain_stop_frac"] = locomotion.in_mid_terrain_stop.float().mean()
         for name, ids in self._terrain_route_rows.items():
             metrics[f"terrain_level_{name}"] = levels[ids].mean()
             metrics[f"max_terrain_level_{name}"] = highest[ids].mean()

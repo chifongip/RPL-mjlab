@@ -65,11 +65,12 @@ class AccadMotions:
 class UpperBodyMotion:
     """Episode-local ACCAD clock, fixed-pose sampling, and scaled arm targets."""
 
-    def __init__(self, motions, initial_joint_pos, dt, *, evaluate=False):
+    def __init__(self, motions, initial_joint_pos, dt, *, evaluate=False, loop_motion=False):
         self.motions = motions
         self.initial_joint_pos = initial_joint_pos
         self.dt = dt
         self.evaluate = evaluate
+        self.loop_motion = loop_motion
         device = initial_joint_pos.device
         num_envs = len(initial_joint_pos)
         self.start = torch.zeros(num_envs, device=device)
@@ -97,6 +98,10 @@ class UpperBodyMotion:
 
     def update_reference(self, env_ids, episode_steps, scale):
         time = (episode_steps.float() + 1) * self.dt + self.start[env_ids]
+        if self.loop_motion:
+            period = 2.0 * MOTION_DURATION
+            phase = torch.remainder(time, period)
+            time = torch.where(phase <= MOTION_DURATION, phase, period - phase)
         time = torch.where(self.fixed_pose[env_ids], self.fixed_time[env_ids], time)
         position, _ = self.motions.sample(env_ids, time)
         self.reference[env_ids] = position if self.evaluate else self._scale_position(
@@ -104,6 +109,8 @@ class UpperBodyMotion:
         )
 
     def ended(self, episode_steps):
+        if self.loop_motion:
+            return torch.zeros_like(episode_steps, dtype=torch.bool)
         return episode_steps.float() * self.dt + self.start > MOTION_DURATION
 
     def _scale_position(self, env_ids, position, scale):

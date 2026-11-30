@@ -115,9 +115,12 @@ def _run(args, preset, overrides, total, worlds, seed, device, rank, world_size)
             "world_size": world_size, "requested_total_num_envs": total,
             "total_num_envs": worlds * world_size, "device": device,
             "checkpoint": str(args.resume) if args.resume is not None else None,
+            "mid_terrain_stop": bool(args.mid_terrain_stop),
         },
     }
-    cfg = make_distill_task_cfg(worlds, seed, preset["camera"], rank)
+    cfg = make_distill_task_cfg(
+        worlds, seed, preset["camera"], rank, mid_terrain_stop=args.mid_terrain_stop
+    )
     task = RplEnv(cfg, device=device)
     try:
         algo = DAggerMultiActorMoE(ExpertEnv(task), preset, packet[0], output, metadata, rank, world_size)

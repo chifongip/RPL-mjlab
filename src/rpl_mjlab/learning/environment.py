@@ -12,8 +12,8 @@ from rpl_mjlab.tasks.loco_manip import make_loco_manip_cfg
 from rpl_mjlab.terrains.heights import SCAN_SHAPE
 
 
-def make_expert_task_cfg(profile, num_envs, seed, rank=0):
-    cfg = make_loco_manip_cfg(profile)
+def make_expert_task_cfg(profile, num_envs, seed, rank=0, *, mid_terrain_stop=False):
+    cfg = make_loco_manip_cfg(profile, mid_terrain_stop=mid_terrain_stop)
     cfg.scene.num_envs = num_envs
     cfg.seed = seed + rank
     cfg.randomization_seed = seed

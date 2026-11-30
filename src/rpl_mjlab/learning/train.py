@@ -88,6 +88,7 @@ def _train(args, preset, settings, device, seed, rank, world_size, num_envs, tot
             "world_size": world_size,
             "device": device.type,
             "checkpoint": str(args.resume) if args.resume is not None else None,
+            "mid_terrain_stop": bool(args.mid_terrain_stop),
         },
         "algo": {"config": settings},
     }
@@ -105,7 +106,9 @@ def _train(args, preset, settings, device, seed, rank, world_size, num_envs, tot
     if world_size > 1:
         dist.barrier()
 
-    cfg = make_expert_task_cfg(args.profile, num_envs, seed, rank)
+    cfg = make_expert_task_cfg(
+        args.profile, num_envs, seed, rank, mid_terrain_stop=args.mid_terrain_stop
+    )
     task = RplEnv(cfg, device=str(device))
     try:
         trainer = PPOMultiActorCritic(

@@ -9,6 +9,7 @@ from mjlab.managers.command_manager import CommandTerm, CommandTermCfg
 from mjlab.utils.lab_api.math import quat_apply
 
 from rpl_mjlab.tasks.flat_control import _root_qpos
+from rpl_mjlab.terrains.simplified import PLATFORM_SIZE
 
 LOCOMOTION_COMMAND = "locomotion_command"
 NOMINAL_COMMAND_HEIGHT = 0.75
@@ -21,6 +22,9 @@ class RplLocomotionCfg(CommandTermCfg):
     distill: bool = False
     evaluate: bool = False
     fixed_forward_mps: float | None = None
+    mid_terrain_stop: bool = False
+    plain_stance_prob: float = 0.5
+    stop_schedule: tuple[float, float, float] | None = None
 
     def build(self, env):
         return RplLocomotionCommand(self, env)
@@ -35,6 +39,18 @@ class RplLocomotionCommand(CommandTerm):
         self.waist_scale = torch.full((self.num_envs, 1), 0.1, device=self.device)
         self.height_scale = torch.full((self.num_envs,), 0.1, device=self.device)
         self.interval = int(cfg.resampling_time_range[0] / env.step_dt)
+        self.resample_steps_min = int(round(cfg.resampling_time_range[0] / env.step_dt))
+        self.resample_steps_max = int(round(cfg.resampling_time_range[1] / env.step_dt))
+        if cfg.mid_terrain_stop:
+            self.next_resample_step = torch.zeros(self.num_envs, device=self.device, dtype=torch.long)
+            self.expected_walk_distance = torch.zeros(self.num_envs, device=self.device)
+            self.mid_terrain_stop_steps = torch.zeros(self.num_envs, device=self.device, dtype=torch.long)
+            self.in_mid_terrain_stop = torch.zeros(self.num_envs, device=self.device, dtype=torch.bool)
+        if cfg.stop_schedule is not None:
+            walk_s, stop_s, resume_s = cfg.stop_schedule
+            self._schedule_walk_steps = int(round(walk_s / env.step_dt))
+            self._schedule_stop_end = self._schedule_walk_steps + int(round(stop_s / env.step_dt))
+            self._schedule_cycle = self._schedule_stop_end + int(round(resume_s / env.step_dt))
         routes = tuple(
             tile.route for tile in env.scene.terrain.cfg.terrain_generator.sub_terrains.values()
         )
@@ -59,6 +75,11 @@ class RplLocomotionCommand(CommandTerm):
         return self._commands
 
     def reset(self, env_ids):
+        if self.cfg.mid_terrain_stop and len(env_ids) > 0:
+            self.expected_walk_distance[env_ids] = 0.0
+            self.mid_terrain_stop_steps[env_ids] = 0
+            self.in_mid_terrain_stop[env_ids] = False
+            self._schedule_next_resample(env_ids, base_step=0)
         self._resample_command(env_ids)
         return {}
 
@@ -66,16 +87,57 @@ class RplLocomotionCommand(CommandTerm):
         # reset() already set yaw from the freshly written orientation.
         if env_ids is not None:
             return
+        if self.cfg.stop_schedule is not None:
+            self._apply_stop_schedule(self.env_ids, self._env.episode_length_buf)
+            return
+        if self.cfg.mid_terrain_stop:
+            self.expected_walk_distance += self._commands[:, :2].norm(dim=1) * dt
+            origins = self._env.scene.terrain.env_origins[:, :2]
+            rel_xy = (_root_qpos(self._env)[:, :2] - origins).abs()
+            off_platform = (rel_xy[:, 0] > PLATFORM_SIZE * 0.5) | (rel_xy[:, 1] > PLATFORM_SIZE * 0.5)
+            self.in_mid_terrain_stop = (~self.walk) & off_platform
+            self.mid_terrain_stop_steps += self.in_mid_terrain_stop.long()
         self._update_command(self.env_ids)
-        if not self.cfg.evaluate and self.interval > 0:
-            ids = self.env_ids[self._env.episode_length_buf % self.interval == 0]
-            self._resample_command(ids)
+        if not self.cfg.evaluate:
+            if self.cfg.mid_terrain_stop:
+                ids = self.env_ids[self._env.episode_length_buf >= self.next_resample_step]
+                if len(ids) > 0:
+                    self._resample_command(ids)
+                    self._schedule_next_resample(ids, self._env.episode_length_buf[ids])
+            elif self.interval > 0:
+                ids = self.env_ids[self._env.episode_length_buf % self.interval == 0]
+                self._resample_command(ids)
+
+    def _schedule_next_resample(self, env_ids, base_step):
+        count = len(env_ids)
+        if count == 0:
+            return
+        low = max(self.resample_steps_min, 1)
+        high = max(self.resample_steps_max, low)
+        if high > low:
+            delta = torch.randint(low, high + 1, (count,), device=self.device)
+        else:
+            delta = torch.full((count,), low, device=self.device, dtype=torch.long)
+        self.next_resample_step[env_ids] = base_step + delta
+
+    def _apply_stop_schedule(self, env_ids, steps):
+        count = len(env_ids)
+        if count == 0:
+            return
+        speed = 0.6 if self.cfg.fixed_forward_mps is None else self.cfg.fixed_forward_mps
+        phase = steps % self._schedule_cycle if self._schedule_cycle > 0 else steps
+        in_stop = (phase >= self._schedule_walk_steps) & (phase < self._schedule_stop_end)
+        walking = (~in_stop) & (speed != 0)
+        self.command[env_ids] = 0.0
+        self.command[env_ids, 0] = torch.where(walking, float(speed), 0.0)
+        self.command[env_ids, 4] = walking.float()
+        self.walk[env_ids] = walking
 
     def _update_metrics(self):
         pass
 
     def _update_command(self, env_ids):
-        if self.cfg.fixed_forward_mps is not None:
+        if self.cfg.fixed_forward_mps is not None or self.cfg.stop_schedule is not None:
             return
         root_quat = _root_qpos(self._env)[env_ids, 3:7]
         forward = quat_apply(root_quat, self.forward.expand(len(env_ids), -1))
@@ -92,6 +154,9 @@ class RplLocomotionCommand(CommandTerm):
     def _resample_command(self, env_ids):
         count = len(env_ids)
         if count == 0:
+            return
+        if self.cfg.stop_schedule is not None:
+            self._apply_stop_schedule(env_ids, torch.zeros(count, device=self.device, dtype=torch.long))
             return
         if self.cfg.fixed_forward_mps is not None:
             speed = self.cfg.fixed_forward_mps
@@ -129,6 +194,11 @@ class RplLocomotionCommand(CommandTerm):
         )
         command[:, 8] = self._uniform(-0.3, 0.0, count) * self.height_scale[env_ids]
         command[:, 5:9] *= (~walk)[:, None]
+        if self.cfg.mid_terrain_stop and self.cfg.plain_stance_prob > 0.0:
+            plain_stance = (~walk) & (
+                torch.rand(count, device=self.device) < self.cfg.plain_stance_prob
+            )
+            command[:, 5:9] *= (~plain_stance)[:, None]
         self.command[env_ids, 5:9] = command[:, 5:9]
 
     def _uniform(self, low, high, count):

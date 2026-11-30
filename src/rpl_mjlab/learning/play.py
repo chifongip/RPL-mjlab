@@ -13,6 +13,7 @@ from rpl_mjlab.learning.policy import build_expert_actor, mean_actions
 from rpl_mjlab.learning.presets import EXPERTS, expert_algorithm_settings, make_ppo_config
 from rpl_mjlab.tasks.environment import RplEnv
 from rpl_mjlab.tasks.locomotion_command import LOCOMOTION_COMMAND
+from rpl_mjlab.tasks.motion_command import UPPER_BODY_COMMAND
 from rpl_mjlab.terrains.simplified import PROFILE_COLUMNS
 
 
@@ -58,9 +59,12 @@ def _select_spawn(env, _env_ids, *, columns, level):
     terrain.env_origins.copy_(terrain.terrain_origins[terrain.terrain_levels, terrain.terrain_types])
 
 
-def make_play_cfg(profile, num_envs, seed, *, route, level, forward_mps, focus):
+def make_play_cfg(profile, num_envs, seed, *, route, level, forward_mps, focus, stop_schedule=None):
     cfg = make_expert_task_cfg(profile, num_envs, seed)
     cfg.commands[LOCOMOTION_COMMAND].fixed_forward_mps = forward_mps
+    cfg.commands[LOCOMOTION_COMMAND].stop_schedule = stop_schedule
+    if stop_schedule is not None:
+        cfg.commands[UPPER_BODY_COMMAND].loop_motion = True
     cfg.viewer.env_idx = focus
     generator = cfg.scene.terrain.terrain_generator
     if route is not None or level is not None:
@@ -125,8 +129,24 @@ def main() -> None:
     parser.add_argument("--route", help="Select an exact route, such as stairs_down or slope_up")
     parser.add_argument("--level", type=int, help="Hold a fixed terrain row, from 0 through 9")
     parser.add_argument("--forward-mps", type=float, help="Hold forward velocity, with 0 for standing")
+    parser.add_argument(
+        "--stop-schedule", metavar="WALK_S,STOP_S,RESUME_S",
+        help="Scripted walk -> mid-terrain stand -> resume durations in seconds (e.g. 4.0,3.0,3.0)",
+    )
     parser.add_argument("--seed", type=int, help="Default is the profile's training seed")
     args = parser.parse_args()
+
+    stop_schedule = None
+    if args.stop_schedule is not None:
+        parts = args.stop_schedule.split(",")
+        if len(parts) != 3:
+            parser.error("--stop-schedule expects WALK_S,STOP_S,RESUME_S")
+        try:
+            stop_schedule = tuple(float(part) for part in parts)
+        except ValueError:
+            parser.error("--stop-schedule durations must be numbers")
+        if any(value < 0.0 for value in stop_schedule) or sum(stop_schedule) <= 0.0:
+            parser.error("--stop-schedule durations must be nonnegative with positive total")
 
     routes = dict(PROFILE_COLUMNS[args.profile])
     if args.route is not None and args.route not in routes:
@@ -156,7 +176,7 @@ def main() -> None:
         parser.error("The checkpoint does not contain PPO-MA actor weights")
     cfg = make_play_cfg(
         args.profile, num_envs, seed, route=args.route, level=args.level,
-        forward_mps=args.forward_mps, focus=args.world,
+        forward_mps=args.forward_mps, focus=args.world, stop_schedule=stop_schedule,
     )
     task = RplEnv(cfg, device=str(device))
     try:

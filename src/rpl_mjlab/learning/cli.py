@@ -47,6 +47,10 @@ def add_training_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--name", "--training.name", type=_run_name, help="Name in the run directory")
     parser.add_argument("--resume", "--training.checkpoint", type=Path, help="Local .pt checkpoint")
     parser.add_argument("--output", type=Path, help="Parent directory for timestamped runs")
+    parser.add_argument(
+        "--mid-terrain-stop", action="store_true",
+        help="Enable 4-6 s mid-episode command resampling and looped ACCAD motion for mid-terrain stopping",
+    )
 
 
 def add_algorithm_arguments(parser: argparse.ArgumentParser, *, student: bool) -> None:
