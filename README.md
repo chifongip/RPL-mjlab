@@ -29,6 +29,8 @@ On Linux x86-64, run `./sim2sim-env.sh setup` with UV installed. This creates `s
 
 Both trainers print the run directory at startup. Each run creates a `YYYYMMDD_HHMMSS-<run-name>-locomotion` directory in UTC under the `--output` parent. The run name defaults to the preset name. Runs that start in the same second get distinct directories.
 
+Bundled MJLab-trained teacher (`model_49999.pt`) and student (`model_19999.pt` / `.onnx`) checkpoints live under [`src/rpl_mjlab/assets/checkpoints/mjlab`](src/rpl_mjlab/assets/README.md). The default distillation teacher root (`assets/models`) and default sim2sim policy (`assets/sim2sim/models/rpl_holosoma_model_19999.onnx`) remain on the pinned upstream release.
+
 Local and server smoke tests cover training, headless MuJoCo playback, and loopback DDS with a smoke-trained student. Full training and an interactive traversal with the final student are pending. [Sim2sim results](MIGRATION_PLAN.md#standalone-setup-and-sim2sim-validation) · [Four-GPU results](docs/PHASE_5_SERVER_VALIDATION.md)
 
 ### Training overrides
@@ -66,7 +68,7 @@ The checkpoint interval defaults to 100 iterations. Both trainers also save at t
 
 | Path | Responsibility |
 | --- | --- |
-| [`src/rpl_mjlab/assets`](src/rpl_mjlab/assets/README.md) | Packaged G1 models, motions, teacher checkpoints, and sim2sim assets. |
+| [`src/rpl_mjlab/assets`](src/rpl_mjlab/assets/README.md) | Packaged G1 models, motions, upstream and MJLab-trained checkpoints, and sim2sim assets. |
 | [`src/rpl_mjlab/robots/g1`](src/rpl_mjlab/robots/g1) | G1 model construction and released joint control. |
 | [`src/rpl_mjlab/tasks`](src/rpl_mjlab/tasks) | Task configuration, environment lifecycle, observations, commands, and rewards. |
 | [`src/rpl_mjlab/terrains`](src/rpl_mjlab/terrains) | Simplified terrain geometry, height sampling, and terrain rays. |

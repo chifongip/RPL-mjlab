@@ -28,7 +28,7 @@ stairs_checkpoint=/absolute/path/to/stairs-run-directory/model_49999.pt
   --teacher stairs_down="$stairs_checkpoint"
 ```
 
-Omit teacher overrides to use the bundled checkpoints. Use `--teacher-root` with a release-layout checkpoint tree, or set individual `--teacher ROUTE=PATH` overrides. A route can also use `wandb://ENTITY/PROJECT/RUN/FILE.pt` with configured W&B credentials. The runner prints the run directory and saves matching student `.pt` and `.onnx` files there. Resume from the `.pt` file. A fresh full run writes `model_19999.onnx` for sim2sim. [Checkpoint and schedule behavior](PHASE_4_VALIDATION.md#source-contract)
+Omit teacher overrides to use the bundled upstream checkpoints under `src/rpl_mjlab/assets/models`. Use `--teacher-root` with a release-layout checkpoint tree (such as `src/rpl_mjlab/assets/checkpoints/mjlab/teacher` for the bundled MJLab-trained teachers), or set individual `--teacher ROUTE=PATH` overrides. A route can also use `wandb://ENTITY/PROJECT/RUN/FILE.pt` with configured W&B credentials. The runner prints the run directory and saves matching student `.pt` and `.onnx` files there. Resume from the `.pt` file. A fresh full run writes `model_19999.onnx` for sim2sim. [Checkpoint and schedule behavior](PHASE_4_VALIDATION.md#source-contract)
 
 TensorBoard records weighted episode rewards, terrain levels, and curriculum scales. Pass `--log-raw-episode` to include unweighted episode rewards.
 
@@ -42,10 +42,10 @@ The original RPL flag `--algo.config.ckpt-teacher` is an alias for `--teacher-ro
 
 ## Play in MJLab
 
-Load a student `.pt` checkpoint on the mixed distillation task with its dual depth cameras. Use the default Viser viewer, `--viewer native` for the desktop MuJoCo viewer, or `--headless` for rollout metrics across all four terrain routes.
+Load a student `.pt` checkpoint on the mixed distillation task with its dual depth cameras (for example, the bundled MJLab-trained student at `src/rpl_mjlab/assets/checkpoints/mjlab/student/20261202_013853/model_19999.pt`). Use the default Viser viewer, `--viewer native` for the desktop MuJoCo viewer, or `--headless` for rollout metrics across all four terrain routes.
 
 ```bash
-student_run=/absolute/path/to/student-run-directory
+student_run=src/rpl_mjlab/assets/checkpoints/mjlab/student/20261202_013853
 
 # Watch a distilled student walk on the stairs descent route.
 ./mjlab-env.sh run python -m rpl_mjlab.learning.play student \
@@ -74,11 +74,11 @@ Start the simulator in the first terminal. Plug an Xbox controller into the simu
 ./sim2sim-env.sh sim
 ```
 
-In a second terminal, launch the policy with the bundled Holosoma export or with the ONNX file from a distillation run.
+In a second terminal, launch the policy with the default bundled Holosoma export or pass `--task.model-path` for the bundled MJLab student export or a fresh distillation run.
 
 ```bash
 ./sim2sim-env.sh policy
-./sim2sim-env.sh policy --task.model-path /absolute/path/to/model_19999.onnx
+./sim2sim-env.sh policy --task.model-path src/rpl_mjlab/assets/checkpoints/mjlab/student/20261202_013853/model_19999.onnx
 ```
 
 For keyboard control, pair `sim --no-joystick` with `policy --task.velocity-input keyboard --task.state-input keyboard`. Press `9` in the MuJoCo window to release the elastic band. Start the policy, then switch to walking. The policy prints the control guide at startup.

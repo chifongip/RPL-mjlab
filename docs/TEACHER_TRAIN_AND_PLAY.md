@@ -72,7 +72,7 @@ stairs_run=/absolute/path/to/stairs-run-directory
 
 Omit `--forward-mps` to sample locomotion commands as in training. Set it to zero for standing or a speed in the preset range for a fixed sagittal walking command. The fixed command is a playback diagnostic with zero yaw and lateral commands. The task still uses its ACCAD arm targets and perturbations. Set `--route` to choose a terrain direction and `--level` to hold the row fixed across resets. A headless run without a route starts one world per terrain column by default and reports early terminations, timeouts, forward velocity error, and both mean step rewards. For checkpoint comparisons, hold the world count, seed, route, level, and playback options fixed.
 
-Use the teacher `.pt` files as training targets for the student. The student guide covers passing each checkpoint to its terrain route and testing the resulting student ONNX in the bundled sim2sim application. [Distill and test the student](STUDENT_TRAIN_AND_SIM2SIM.md)
+Use the teacher `.pt` files as training targets for the student. The repository also bundles full-run MJLab-trained teacher checkpoints under [`src/rpl_mjlab/assets/checkpoints/mjlab/teacher`](../src/rpl_mjlab/assets/README.md) (for example `stepping_stones_columns/20261129_190715/model_49999.pt`, `stairs_down/20261128_160210/model_49999.pt`, and `slopes/20261130_214636/model_49999.pt`), while keeping distillation's default `--teacher-root` on the upstream `src/rpl_mjlab/assets/models`. The student guide covers passing each checkpoint to its terrain route and testing the resulting student ONNX in the bundled sim2sim application. [Distill and test the student](STUDENT_TRAIN_AND_SIM2SIM.md)
 
 ## Review and verification
 
