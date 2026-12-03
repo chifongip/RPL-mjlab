@@ -23,7 +23,8 @@ On Linux x86-64, run `./sim2sim-env.sh setup` with UV installed. This creates `s
 | --- | --- | --- | --- |
 | Train PPO-MA teachers | MJLab | Teacher `.pt` for each terrain preset | [Train teachers](docs/TEACHER_TRAIN_AND_PLAY.md#train) |
 | Play the trained teachers | MJLab viewer or headless | Teacher `.pt` | [Play teachers](docs/TEACHER_TRAIN_AND_PLAY.md#play) |
-| Distill the DAgger-MA student | MJLab | Student `.pt` for resume and `.onnx` for playback | [Distill the student](docs/STUDENT_TRAIN_AND_SIM2SIM.md#distill-in-mjlab) |
+| Distill the DAgger-MA student | MJLab | Student `.pt` for resume or playback, and `.onnx` for sim2sim | [Distill the student](docs/STUDENT_TRAIN_AND_SIM2SIM.md#distill-in-mjlab) |
+| Play the trained student | MJLab viewer or headless | Student `.pt` | [Play the student](docs/STUDENT_TRAIN_AND_SIM2SIM.md#play-in-mjlab) |
 | Test the trained student end to end | RPL-MJLab sim2sim | Student `.onnx` | [End-to-end test](docs/STUDENT_TRAIN_AND_SIM2SIM.md#run-sim2sim) |
 
 Both trainers print the run directory at startup. Each run creates a `YYYYMMDD_HHMMSS-<run-name>-locomotion` directory in UTC under the `--output` parent. The run name defaults to the preset name. Runs that start in the same second get distinct directories.

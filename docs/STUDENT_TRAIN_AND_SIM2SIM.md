@@ -40,6 +40,24 @@ TensorBoard records weighted episode rewards, terrain levels, and curriculum sca
 
 The original RPL flag `--algo.config.ckpt-teacher` is an alias for `--teacher-root`. Use `--algo.config.ckpt-teacher-wandb.slopes URI` for a per-route override in the same syntax. To run without linear warmup or cosine decay, pass `--algo.config.use-warmup False` or `--algo.config.use-scheduler False`, respectively. [Shared training flags](../README.md#training-overrides)
 
+## Play in MJLab
+
+Load a student `.pt` checkpoint on the mixed distillation task with its dual depth cameras. Use the default Viser viewer, `--viewer native` for the desktop MuJoCo viewer, or `--headless` for rollout metrics across all four terrain routes.
+
+```bash
+student_run=/absolute/path/to/student-run-directory
+
+# Watch a distilled student walk on the stairs descent route.
+./mjlab-env.sh run python -m rpl_mjlab.learning.play student \
+  "$student_run/model_19999.pt" --device cuda:0 --route stairs_down --level 2 --forward-mps 0.5
+
+# Exercise all four mixed-terrain routes headlessly (20 worlds by default).
+./mjlab-env.sh run python -m rpl_mjlab.learning.play student \
+  "$student_run/model_19999.pt" --device cuda:0 --headless --steps 500
+```
+
+Omit `--forward-mps` to sample locomotion commands as in distillation, or pass `0` for standing. `--route` accepts `stepping_stones_columns`, `slopes`, `stairs_up`, or `stairs_down`, and `--level` holds a fixed terrain difficulty row from `0` through `9`. [Teacher playback options](TEACHER_TRAIN_AND_PLAY.md#play)
+
 ## Run sim2sim
 
 The viewer and policy run as two processes on the same host. The simulator publishes robot state and receives motor commands over loopback DDS. The front and rear cameras publish depth through shared memory.
